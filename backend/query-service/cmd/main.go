@@ -1,0 +1,142 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/observer/backend/query-service/internal/api"
+	"github.com/observer/backend/query-service/internal/query"
+	"github.com/observer/backend/query-service/internal/storage"
+	"github.com/observer/backend/shared/config"
+	"github.com/observer/go-sdk/observer"
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
+)
+
+const serviceName = "query-service"
+const serviceVersion = "1.0.0"
+
+func main() {
+	// Initialize logger
+	zerolog.TimeFieldFormat = zerolog.TimeFormatUnix
+	log.Logger = log.Output(zerolog.ConsoleWriter{Out: os.Stderr})
+
+	log.Info().
+		Str("service", serviceName).
+		Str("version", serviceVersion).
+		Msg("Starting Observer Query Service")
+
+	// Load configuration
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatal().Err(err).Msg("Failed to load configuration")
+	}
+
+	log.Info().
+		Int("port", cfg.Server.Port).
+		Str("clickhouse_url", cfg.ClickHouse.URL).
+		Str("log_level", cfg.Logging.Level).
+		Msg("Configuration loaded")
+
+	// Set log level
+	setLogLevel(cfg.Logging.Level)
+
+	// Initialize ClickHouse reader
+	chReader, err := storage.NewClickHouseReader(cfg.ClickHouse)
+	if err != nil {
+		log.Fatal().Err(err).Msg("Failed to initialize ClickHouse reader")
+	}
+	defer chReader.Close()
+
+	log.Info().Msg("ClickHouse reader initialized")
+
+	// Initialize query executor
+	executor := query.NewExecutor(chReader)
+
+	log.Info().Msg("Query executor initialized")
+
+	// Initialize Observer SDK
+	ingestURL := os.Getenv("OBSERVER_INGEST_URL")
+	if ingestURL == "" {
+		ingestURL = "http://ingestion-service:8080"
+	}
+	apiKey := os.Getenv("OBSERVER_API_KEY")
+	if apiKey == "" {
+		apiKey = "dev-key"
+	}
+
+	obs, err := observer.New(observer.Config{
+		IngestURL:     ingestURL,
+		APIKey:        apiKey,
+		ServiceName:   "query-service",
+		Environment:   os.Getenv("GO_ENV"),
+		BufferSize:    1000,
+		FlushInterval: 1 * time.Second,
+		Enabled:       true,
+	})
+	if err != nil {
+		log.Error().Err(err).Msg("Failed to initialize Observer SDK")
+	} else {
+		log.Info().Msg("Observer SDK initialized")
+	}
+
+	// Create HTTP router with observer instance
+	router := api.NewRouter(executor, obs)
+
+	// Create HTTP server
+	server := &http.Server{
+		Addr:         fmt.Sprintf(":%d", cfg.Server.Port),
+		Handler:      router,
+		ReadTimeout:  cfg.Server.ReadTimeout,
+		WriteTimeout: cfg.Server.WriteTimeout,
+	}
+
+	// Start server in goroutine
+	go func() {
+		log.Info().
+			Str("address", server.Addr).
+			Msg("HTTP server starting")
+
+		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatal().Err(err).Msg("HTTP server error")
+		}
+	}()
+
+	// Wait for interrupt signal
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+
+	log.Info().Msg("Shutdown signal received, gracefully shutting down...")
+
+	// Graceful shutdown
+	ctx, cancel := context.WithTimeout(context.Background(), cfg.Server.ShutdownTimeout)
+	defer cancel()
+
+	if err := server.Shutdown(ctx); err != nil {
+		log.Error().Err(err).Msg("Server forced to shutdown")
+	}
+
+	log.Info().Msg("Service stopped gracefully")
+}
+
+// setLogLevel sets the global log level
+func setLogLevel(level string) {
+	switch level {
+	case "debug":
+		zerolog.SetGlobalLevel(zerolog.DebugLevel)
+	case "info":
+		zerolog.SetGlobalLevel(zerolog.InfoLevel)
+	case "warn":
+		zerolog.SetGlobalLevel(zerolog.WarnLevel)
+	case "error":
+		zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	default:
+		zerolog.SetGlobalLevel(zerolog.InfoLevel)
+	}
+}

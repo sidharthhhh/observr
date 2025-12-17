@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  # ClickHouse - OLAP database for metrics storage
+  clickhouse:
+    image: clickhouse/clickhouse-server:23.8
+    container_name: observer-clickhouse
+    ports:
+      - "8123:8123" # HTTP interface
+      - "9000:9000" # Native protocol
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./backend/migrations/clickhouse:/docker-entrypoint-initdb.d
+    environment:
+      - CLICKHOUSE_DB=observer
+      - CLICKHOUSE_USER=observer
+      - CLICKHOUSE_PASSWORD=observer123
+      - CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1
+    healthcheck:
+      test: [ "CMD", "clickhouse-client", "--query", "SELECT 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - observer-network
+
+  # Redis - Message queue and cache
+  redis:
+    image: redis:7-alpine
+    container_name: observer-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - observer-network
+
+volumes:
+  clickhouse-data:
+  redis-data:
+
+
+networks:
+  observer-network:
+    driver: bridge
