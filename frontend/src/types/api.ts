@@ -60,3 +60,18 @@ export interface APIError {
     message: string;
     details?: string;
 }
+
+export interface ServiceStatus {
+    service: string;
+    environment: string;
+    last_seen: string;
+    is_active: boolean;
+}
+
+export interface ServiceDetail {
+    service: string;
+    request_count: number;
+    error_rate: number;
+    avg_latency_ms: number;
+    series: OverviewSeriesPoint[];
+}

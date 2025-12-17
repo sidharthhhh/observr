@@ -62,6 +62,11 @@ func NewRouter(executor *query.Executor, obs *observer.Client) *chi.Mux {
 		// Slow routes
 		slowRoutesHandler := handlers.NewSlowRoutesHandler(executor)
 		r.Get("/slow-routes", slowRoutesHandler.Handle)
+
+		// Active Services Monitor
+		servicesMonitorHandler := handlers.NewServicesMonitorHandler(executor)
+		r.Get("/services/status", servicesMonitorHandler.HandleStatus)
+		r.Get("/services/{name}/details", servicesMonitorHandler.HandleDetails)
 	})
 
 	return r

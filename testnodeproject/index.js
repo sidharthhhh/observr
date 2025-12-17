@@ -39,11 +39,9 @@ app.listen(PORT, async () => {
     console.log(`Test server running on port ${PORT}`);
     console.log(`Health check available at http://localhost:${PORT}/health`);
 
-    // Generate load
-    console.log("Generating load...");
-    for (let i = 0; i < 2000; i++) {
+    // Generate load continuously
+    console.log("Starting continuous load generation...");
+    setInterval(() => {
         observer.track('GET', '/api/load', 200, Math.random() * 100);
-        if (i % 100 === 0) await new Promise(r => setTimeout(r, 10));
-    }
-    console.log("Load generation sent.");
+    }, 1000); // 1 request per second
 });

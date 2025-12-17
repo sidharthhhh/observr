@@ -10,6 +10,8 @@ import type {
     OverviewSeriesPoint,
     ServiceMetrics,
     RouteMetrics,
+    ServiceStatus,
+    ServiceDetail,
     APIResponse,
 } from '@/types/api';
 
@@ -121,6 +123,41 @@ class ObserverAPI {
             }
         );
         return data.data || [];
+    }
+
+    /**
+     * Get active services status
+     */
+    async getServicesStatus(timeRange: TimeRange): Promise<ServiceStatus[]> {
+        const { data } = await this.client.get<APIResponse<ServiceStatus[]>>(
+            '/services/status',
+            {
+                params: {
+                    start: timeRange.start,
+                    end: timeRange.end,
+                },
+            }
+        );
+        return data.data || [];
+    }
+
+    /**
+     * Get service details
+     */
+    async getServiceDetails(
+        serviceName: string,
+        timeRange: TimeRange
+    ): Promise<ServiceDetail> {
+        const { data } = await this.client.get<APIResponse<ServiceDetail>>(
+            `/services/${serviceName}/details`,
+            {
+                params: {
+                    start: timeRange.start,
+                    end: timeRange.end,
+                },
+            }
+        );
+        return data.data!;
     }
 }
 

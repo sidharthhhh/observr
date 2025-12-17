@@ -57,7 +57,7 @@ func (p *BatchProcessor) AddEvent(ctx context.Context, event *models.MetricEvent
 
 	// Check if batch is full
 	if len(p.batch) >= p.config.MaxBatchSize {
-		log.Debug().
+		log.Info().
 			Int("batch_size", len(p.batch)).
 			Msg("Batch full, flushing")
 
@@ -90,7 +90,11 @@ func (p *BatchProcessor) flushLocked(ctx context.Context) error {
 	// Write batch to storage
 	startTime := time.Now()
 	log.Info().Int("batch_size", len(toWrite)).Msg("Attempting to write batch to storage...")
-	if err := p.writer.WriteBatch(ctx, toWrite); err != nil {
+
+	writeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	if err := p.writer.WriteBatch(writeCtx, toWrite); err != nil {
 		log.Error().
 			Err(err).
 			Int("batch_size", len(toWrite)).
@@ -132,6 +136,8 @@ func (p *BatchProcessor) resetTimer() {
 			if err := p.flushLocked(p.ctx); err != nil {
 				log.Error().Err(err).Msg("Timer-triggered flush failed")
 			}
+		} else {
+			p.resetTimer()
 		}
 	})
 }

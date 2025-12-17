@@ -14,6 +14,7 @@ import {
     Moon,
     Sun,
     Menu,
+    Zap,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
@@ -24,6 +25,7 @@ interface LayoutProps {
 const navigation = [
     { name: 'Overview', href: '/overview', icon: Activity },
     { name: 'Services', href: '/services', icon: Server },
+    { name: 'Active Services', href: '/active-services', icon: Zap },
     { name: 'Routes', href: '/routes', icon: Route },
     { name: 'Slow APIs', href: '/slow-apis', icon: AlertTriangle },
 ];

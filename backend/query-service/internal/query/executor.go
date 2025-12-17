@@ -357,3 +357,112 @@ func (e *Executor) GetSlowRoutes(ctx context.Context, timeRange TimeRange, limit
 
 	return routes, nil
 }
+
+// ServiceStatus represents the active status of a service
+type ServiceStatus struct {
+	Service     string    `json:"service"`
+	Environment string    `json:"environment"`
+	LastSeen    time.Time `json:"last_seen"`
+	IsActive    bool      `json:"is_active"`
+}
+
+// GetServicesStatus returns the active/inactive status of all services
+func (e *Executor) GetServicesStatus(ctx context.Context, timeRange TimeRange) ([]ServiceStatus, error) {
+	// We look back a bit further to find inactive services too,
+	// but strictly speaking we might want ALL services ever seen.
+	// For now, let's look at the provided timeRange (usually 24h or more).
+	query := `
+		SELECT
+			service,
+			environment,
+			max(timestamp) as last_seen
+		FROM api_metrics_raw
+		WHERE timestamp >= ?
+		GROUP BY service, environment
+		ORDER BY last_seen DESC
+	`
+
+	rows, err := e.reader.Query(ctx, query, timeRange.Start)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query service status: %w", err)
+	}
+	defer rows.Close()
+
+	var statuses []ServiceStatus
+	activeThreshold := time.Now().UTC().Add(-5 * time.Minute)
+
+	for rows.Next() {
+		var s ServiceStatus
+		if err := rows.Scan(
+			&s.Service,
+			&s.Environment,
+			&s.LastSeen,
+		); err != nil {
+			return nil, fmt.Errorf("failed to scan service status row: %w", err)
+		}
+
+		// Determine if active (seen within last 5 minutes)
+		s.IsActive = s.LastSeen.After(activeThreshold)
+		statuses = append(statuses, s)
+	}
+
+	return statuses, nil
+}
+
+// ServiceDetail represents detailed metrics for a specific service
+type ServiceDetail struct {
+	Service      string                `json:"service"`
+	RequestCount uint64                `json:"request_count"`
+	ErrorRate    float64               `json:"error_rate"`
+	AvgLatencyMs float64               `json:"avg_latency_ms"`
+	Series       []OverviewSeriesPoint `json:"series"`
+}
+
+// GetServiceDetail returns detailed metrics and series for a single service
+func (e *Executor) GetServiceDetail(ctx context.Context, service string, timeRange TimeRange) (*ServiceDetail, error) {
+	// 1. Get Aggregated Stats
+	statsQuery := `
+		SELECT
+			count() AS request_count,
+			countIf(is_error) / count() AS error_rate,
+			avg(latency_ms) AS avg_latency_ms
+		FROM api_metrics_raw
+		WHERE service = ? AND timestamp BETWEEN ? AND ?
+	`
+
+	row := e.reader.QueryRow(ctx, statsQuery, service, timeRange.Start, timeRange.End)
+
+	detail := &ServiceDetail{Service: service}
+	if err := row.Scan(&detail.RequestCount, &detail.ErrorRate, &detail.AvgLatencyMs); err != nil {
+		return nil, fmt.Errorf("failed to query service stats: %w", err)
+	}
+
+	// 2. Get Time Series
+	seriesQuery := `
+		SELECT
+			toStartOfMinute(timestamp) as time,
+			count() AS total_requests,
+			countIf(is_error) AS error_count,
+			avg(latency_ms) AS avg_latency_ms
+		FROM api_metrics_raw
+		WHERE service = ? AND timestamp BETWEEN ? AND ?
+		GROUP BY time
+		ORDER BY time
+	`
+
+	rows, err := e.reader.Query(ctx, seriesQuery, service, timeRange.Start, timeRange.End)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query service series: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var p OverviewSeriesPoint
+		if err := rows.Scan(&p.Time, &p.TotalRequests, &p.ErrorCount, &p.AvgLatencyMs); err != nil {
+			return nil, fmt.Errorf("failed to scan service series: %w", err)
+		}
+		detail.Series = append(detail.Series, p)
+	}
+
+	return detail, nil
+}

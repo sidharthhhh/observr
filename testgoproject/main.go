@@ -58,20 +58,18 @@ func main() {
 		client := &http.Client{}
 		endpoints := []string{"http://localhost:8082/health", "http://localhost:8082/api/data"}
 
-		for i := 0; i < 500; i++ {
+		for {
 			url := endpoints[rand.Intn(len(endpoints))]
 			resp, err := client.Get(url)
 			if err != nil {
 				log.Printf("Load gen error: %v", err)
+				time.Sleep(1 * time.Second) // Wait bit longer on error
 				continue
 			}
 			resp.Body.Close()
 
-			if i%50 == 0 {
-				fmt.Printf("Sent %d requests\n", i)
-			}
-
-			time.Sleep(10 * time.Millisecond)
+			// Sleep a bit to not overwhelm random ports
+			time.Sleep(100 * time.Millisecond)
 		}
 		fmt.Println("Load generation complete.")
 	}()

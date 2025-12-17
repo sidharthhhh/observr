@@ -71,13 +71,13 @@ services:
     environment:
       - REDIS_URL=redis://redis:6379
       - REDIS_STREAM_NAME=observer_telemetry
-      - REDIS_CONSUMER_GROUP=observer_workers
+      - REDIS_CONSUMER_GROUP=observer_workers_v2
       - CLICKHOUSE_URL=clickhouse:9000
       - CLICKHOUSE_DATABASE=observer
       - CLICKHOUSE_USER=observer
       - CLICKHOUSE_PASSWORD=observer123
-      - BATCH_SIZE=10
-      - FLUSH_INTERVAL_MS=100
+      - BATCH_SIZE=2000
+      - FLUSH_INTERVAL_MS=1000
       - WORKER_COUNT=4
       - LOG_LEVEL=info
     depends_on:
