@@ -15,6 +15,7 @@ import {
     Sun,
     Menu,
     Zap,
+    Bell,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
@@ -28,6 +29,7 @@ const navigation = [
     { name: 'Active Services', href: '/active-services', icon: Zap },
     { name: 'Routes', href: '/routes', icon: Route },
     { name: 'Slow APIs', href: '/slow-apis', icon: AlertTriangle },
+    { name: 'Alerts', href: '/alerts', icon: Bell },
 ];
 
 export function Layout({ children }: LayoutProps) {

@@ -14,6 +14,7 @@ import { ServicesView } from '@/views/Services';
 import { RoutesView } from '@/views/RoutesView';
 import { SlowAPIsView } from '@/views/SlowAPIsView';
 import { ActiveServicesView } from '@/views/ActiveServices/ActiveServicesView';
+import { AlertsView } from '@/views/Alerts/AlertsView';
 
 // Create React Query client
 const queryClient = new QueryClient({
@@ -59,6 +60,7 @@ function App() {
                         <Route path="/active-services" element={<ActiveServicesView />} />
                         <Route path="/routes" element={<RoutesView />} />
                         <Route path="/slow-apis" element={<SlowAPIsView />} />
+                        <Route path="/alerts" element={<AlertsView />} />
                     </Routes>
                 </Layout>
             </BrowserRouter>

@@ -130,8 +130,34 @@ services:
     environment:
       - VITE_API_URL=http://localhost:8081
       - PROXY_TARGET=http://query-service:8081
+      - ALERT_SERVICE_URL=http://alert-service:8082
     depends_on:
       - query-service
+    networks:
+      - observer-network
+    restart: unless-stopped
+
+  # Alert Service - Manages rules and sends notifications
+  alert-service:
+    build:
+      context: ./backend
+      dockerfile: ./alert-service/Dockerfile
+    container_name: observer-alerts
+    ports:
+      - "8082:8082"
+    environment:
+      - SERVER_PORT=8082
+      - CLICKHOUSE_URL=clickhouse:9000
+      - LOG_LEVEL=info
+      - SMTP_HOST=smtp.gmail.com
+      - SMTP_PORT=587
+      - SMTP_USER=swayam1044@gmail.com
+      - SMTP_PASS=xqthvaqxfukbttmq
+    volumes:
+      - alert-data:/data
+    depends_on:
+      clickhouse:
+        condition: service_healthy
     networks:
       - observer-network
     restart: unless-stopped
@@ -139,6 +165,7 @@ services:
 volumes:
   clickhouse-data:
   redis-data:
+  alert-data:
 
 
 networks:
