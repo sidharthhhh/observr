@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/observer/backend/query-service/internal/api"
+	"github.com/observer/backend/query-service/internal/auth"
+	"github.com/observer/backend/query-service/internal/authstore"
 	"github.com/observer/backend/query-service/internal/query"
 	"github.com/observer/backend/query-service/internal/storage"
 	"github.com/observer/backend/shared/config"
@@ -85,8 +87,37 @@ func main() {
 		log.Info().Msg("Observer SDK initialized")
 	}
 
-	// Create HTTP router with observer instance
-	router := api.NewRouter(executor, obs)
+	// Initialize JWT secret
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
+		jwtSecret = "default-secret-change-in-production"
+		log.Warn().Msg("Using default JWT secret - CHANGE IN PRODUCTION")
+	}
+	auth.InitJWT(jwtSecret)
+
+	// Initialize PostgreSQL auth store
+	postgresURL := os.Getenv("POSTGRES_URL")
+	if postgresURL == "" {
+		postgresURL = "postgres://observer:observer123@localhost:5432/observer_auth?sslmode=disable"
+		log.Warn().Msg("POSTGRES_URL not set, using default")
+	}
+
+	authStore, err := authstore.NewStore(postgresURL)
+	if err != nil {
+		log.Error().Err(err).Msg("Failed to initialize auth store")
+		// For now, don't fail - allow service to start without auth
+		// In production, you might want to fail here
+	} else {
+		log.Info().Msg("PostgreSQL auth store initialized")
+	}
+	defer func() {
+		if authStore != nil {
+			authStore.Close()
+		}
+	}()
+
+	// Create HTTP router with observer instance and auth store
+	router := api.NewRouter(executor, obs, authStore)
 
 	// Create HTTP server
 	server := &http.Server{

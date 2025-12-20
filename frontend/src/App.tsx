@@ -3,10 +3,11 @@
  */
 
 import React, { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 import { useUIStore } from '@/stores/uiStore';
+import { useAuthStore } from '@/stores/authStore';
 import { useTimeRangeStore } from '@/stores/timeRangeStore';
 import { Layout } from '@/components/Layout';
 import { OverviewView } from '@/views/Overview';
@@ -15,6 +16,9 @@ import { RoutesView } from '@/views/RoutesView';
 import { SlowAPIsView } from '@/views/SlowAPIsView';
 import { ActiveServicesView } from '@/views/ActiveServices/ActiveServicesView';
 import { AlertsView } from '@/views/Alerts/AlertsView';
+import { LoginPage, RegisterPage } from '@/views/Auth';
+import Settings from '@/views/Settings';
+
 
 // Create React Query client
 const queryClient = new QueryClient({
@@ -26,6 +30,18 @@ const queryClient = new QueryClient({
         },
     },
 });
+
+// Protected Route wrapper
+const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
+    const user = useAuthStore((state) => state.user);
+    const location = useLocation();
+
+    if (!user) {
+        return <Navigate to="/login" state={{ from: location }} replace />;
+    }
+
+    return <>{children}</>;
+};
 
 function App() {
     const { isDarkMode, autoRefresh, refreshInterval } = useUIStore();
@@ -52,17 +68,29 @@ function App() {
     return (
         <QueryClientProvider client={queryClient}>
             <BrowserRouter>
-                <Layout>
-                    <Routes>
-                        <Route path="/" element={<Navigate to="/overview" replace />} />
-                        <Route path="/overview" element={<OverviewView />} />
-                        <Route path="/services" element={<ServicesView />} />
-                        <Route path="/active-services" element={<ActiveServicesView />} />
-                        <Route path="/routes" element={<RoutesView />} />
-                        <Route path="/slow-apis" element={<SlowAPIsView />} />
-                        <Route path="/alerts" element={<AlertsView />} />
-                    </Routes>
-                </Layout>
+                <Routes>
+                    {/* Public Routes */}
+                    <Route path="/login" element={<LoginPage />} />
+                    <Route path="/register" element={<RegisterPage />} />
+
+                    {/* Protected Routes */}
+                    <Route path="/*" element={
+                        <ProtectedRoute>
+                            <Layout>
+                                <Routes>
+                                    <Route path="/" element={<Navigate to="/settings" replace />} />
+                                    <Route path="/overview" element={<OverviewView />} />
+                                    <Route path="/services" element={<ServicesView />} />
+                                    <Route path="/active-services" element={<ActiveServicesView />} />
+                                    <Route path="/routes" element={<RoutesView />} />
+                                    <Route path="/slow-apis" element={<SlowAPIsView />} />
+                                    <Route path="/alerts" element={<AlertsView />} />
+                                    <Route path="/settings" element={<Settings />} />
+                                </Routes>
+                            </Layout>
+                        </ProtectedRoute>
+                    } />
+                </Routes>
             </BrowserRouter>
 
             <Toaster

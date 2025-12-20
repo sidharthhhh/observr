@@ -3,8 +3,9 @@
  */
 
 import React from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { useUIStore } from '@/stores/uiStore';
+import { useAuthStore } from '@/stores/authStore';
 import { TimeRangePicker } from '@/components/TimeRangePicker';
 import {
     Activity,
@@ -16,6 +17,9 @@ import {
     Menu,
     Zap,
     Bell,
+    LogOut,
+    Building,
+    Settings,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
@@ -30,11 +34,19 @@ const navigation = [
     { name: 'Routes', href: '/routes', icon: Route },
     { name: 'Slow APIs', href: '/slow-apis', icon: AlertTriangle },
     { name: 'Alerts', href: '/alerts', icon: Bell },
+    { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
 export function Layout({ children }: LayoutProps) {
     const { isDarkMode, toggleDarkMode, isSidebarCollapsed, toggleSidebar } =
         useUIStore();
+    const { user, logout } = useAuthStore();
+    const navigate = useNavigate();
+
+    const handleLogout = () => {
+        logout();
+        navigate('/login');
+    };
 
     return (
         <div className="min-h-screen bg-background">
@@ -76,7 +88,13 @@ export function Layout({ children }: LayoutProps) {
                     </nav>
 
                     {/* Footer */}
-                    <div className="border-t p-4">
+                    <div className="border-t p-4 space-y-2">
+                        {!isSidebarCollapsed && user && (
+                            <div className="px-3 py-2 text-xs text-muted-foreground truncate">
+                                <div className="font-medium text-foreground truncate">{user.full_name || user.email}</div>
+                                <div className="truncate">{user.email}</div>
+                            </div>
+                        )}
                         <Button
                             variant="ghost"
                             size="sm"
@@ -93,6 +111,15 @@ export function Layout({ children }: LayoutProps) {
                                     {isDarkMode ? 'Light' : 'Dark'} Mode
                                 </span>
                             )}
+                        </Button>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={handleLogout}
+                            className="w-full justify-start text-destructive hover:text-destructive"
+                        >
+                            <LogOut className="h-4 w-4" />
+                            {!isSidebarCollapsed && <span className="ml-2">Logout</span>}
                         </Button>
                     </div>
                 </div>
