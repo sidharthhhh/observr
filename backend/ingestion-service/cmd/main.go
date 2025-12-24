@@ -2,12 +2,14 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 
+	_ "github.com/lib/pq"
 	"github.com/observer/backend/ingestion-service/internal/api"
 	"github.com/observer/backend/ingestion-service/internal/auth"
 	"github.com/observer/backend/ingestion-service/internal/queue"
@@ -53,8 +55,26 @@ func main() {
 
 	log.Info().Msg("Redis producer initialized")
 
+	// Initialize Postgres connection
+	postgresURL := os.Getenv("POSTGRES_URL")
+	if postgresURL == "" {
+		postgresURL = "postgres://observer:observer123@localhost:5432/observer_auth?sslmode=disable"
+		log.Warn().Msg("POSTGRES_URL not set, using default")
+	}
+
+	db, err := sql.Open("postgres", postgresURL)
+	if err != nil {
+		log.Fatal().Err(err).Msg("Failed to connect to Postgres")
+	}
+	defer db.Close()
+
+	if err := db.Ping(); err != nil {
+		log.Fatal().Err(err).Msg("Failed to ping Postgres")
+	}
+	log.Info().Msg("Postgres connection established")
+
 	// Initialize API key authenticator
-	authenticator := auth.NewAPIKeyAuthenticator(queueProducer.GetClient(), cfg)
+	authenticator := auth.NewAPIKeyAuthenticator(queueProducer.GetClient(), db, cfg)
 
 	log.Info().Msg("API key authenticator initialized")
 

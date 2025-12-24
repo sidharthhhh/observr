@@ -67,7 +67,7 @@ func (w *ClickHouseWriter) WriteBatch(ctx context.Context, events []*models.Metr
 	startTime := time.Now()
 
 	// Begin batch insert
-	batch, err := w.conn.PrepareBatch(ctx, "INSERT INTO api_metrics_raw (service, environment, timestamp, http_method, http_route, http_status_code, latency_ms, is_error, error_class)")
+	batch, err := w.conn.PrepareBatch(ctx, "INSERT INTO api_metrics_raw (service, environment, organization_id, timestamp, http_method, http_route, http_status_code, latency_ms, is_error, error_class)")
 	if err != nil {
 		return fmt.Errorf("failed to prepare batch: %w", err)
 	}
@@ -78,6 +78,7 @@ func (w *ClickHouseWriter) WriteBatch(ctx context.Context, events []*models.Metr
 		err = batch.Append(
 			event.Service,
 			event.Environment,
+			uint32(event.OrganizationID),
 			time.Unix(0, event.Timestamp),
 			event.HTTP.Method,
 			event.HTTP.Route,

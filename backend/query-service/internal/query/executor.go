@@ -39,7 +39,7 @@ type OverviewMetrics struct {
 }
 
 // GetOverview returns global dashboard overview metrics
-func (e *Executor) GetOverview(ctx context.Context, timeRange TimeRange) (*OverviewMetrics, error) {
+func (e *Executor) GetOverview(ctx context.Context, organizationID int, timeRange TimeRange) (*OverviewMetrics, error) {
 	query := `
 		SELECT
 			count() AS total_requests,
@@ -49,11 +49,11 @@ func (e *Executor) GetOverview(ctx context.Context, timeRange TimeRange) (*Overv
 			quantile(0.95)(latency_ms) AS p95_latency_ms,
 			quantile(0.99)(latency_ms) AS p99_latency_ms
 		FROM api_metrics_raw
-		WHERE timestamp BETWEEN ? AND ?
+		WHERE organization_id = ? AND timestamp BETWEEN ? AND ?
 	`
 
 	var metrics OverviewMetrics
-	row := e.reader.QueryRow(ctx, query, timeRange.Start, timeRange.End)
+	row := e.reader.QueryRow(ctx, query, organizationID, timeRange.Start, timeRange.End)
 
 	err := row.Scan(
 		&metrics.TotalRequests,
@@ -91,7 +91,7 @@ type OverviewSeriesPoint struct {
 }
 
 // GetOverviewSeries returns time-series data for dashboard graphs
-func (e *Executor) GetOverviewSeries(ctx context.Context, timeRange TimeRange) ([]OverviewSeriesPoint, error) {
+func (e *Executor) GetOverviewSeries(ctx context.Context, organizationID int, timeRange TimeRange) ([]OverviewSeriesPoint, error) {
 	// Group by minute
 	query := `
 		SELECT
@@ -100,12 +100,12 @@ func (e *Executor) GetOverviewSeries(ctx context.Context, timeRange TimeRange) (
 			countIf(is_error) AS error_count,
 			avg(latency_ms) AS avg_latency_ms
 		FROM api_metrics_raw
-		WHERE timestamp BETWEEN ? AND ?
+		WHERE organization_id = ? AND timestamp BETWEEN ? AND ?
 		GROUP BY time
 		ORDER BY time
 	`
 
-	rows, err := e.reader.Query(ctx, query, timeRange.Start, timeRange.End)
+	rows, err := e.reader.Query(ctx, query, organizationID, timeRange.Start, timeRange.End)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query overview series: %w", err)
 	}
@@ -146,7 +146,7 @@ type ServiceMetrics struct {
 }
 
 // GetServices returns metrics for all services
-func (e *Executor) GetServices(ctx context.Context, timeRange TimeRange) ([]ServiceMetrics, error) {
+func (e *Executor) GetServices(ctx context.Context, organizationID int, timeRange TimeRange) ([]ServiceMetrics, error) {
 	query := `
 		SELECT
 			service,
@@ -158,12 +158,12 @@ func (e *Executor) GetServices(ctx context.Context, timeRange TimeRange) ([]Serv
 			quantile(0.95)(latency_ms) AS p95_latency_ms,
 			quantile(0.99)(latency_ms) AS p99_latency_ms
 		FROM api_metrics_raw
-		WHERE timestamp BETWEEN ? AND ?
+		WHERE organization_id = ? AND timestamp BETWEEN ? AND ?
 		GROUP BY service, environment
 		ORDER BY request_count DESC
 	`
 
-	rows, err := e.reader.Query(ctx, query, timeRange.Start, timeRange.End)
+	rows, err := e.reader.Query(ctx, query, organizationID, timeRange.Start, timeRange.End)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query service metrics: %w", err)
 	}
@@ -213,7 +213,7 @@ type RouteMetrics struct {
 }
 
 // GetRoutes returns metrics for all routes
-func (e *Executor) GetRoutes(ctx context.Context, timeRange TimeRange, filters RouteFilters) ([]RouteMetrics, error) {
+func (e *Executor) GetRoutes(ctx context.Context, organizationID int, timeRange TimeRange, filters RouteFilters) ([]RouteMetrics, error) {
 	query := `
 		SELECT
 			service,
@@ -228,10 +228,10 @@ func (e *Executor) GetRoutes(ctx context.Context, timeRange TimeRange, filters R
 			quantile(0.95)(latency_ms) AS p95_latency_ms,
 			quantile(0.99)(latency_ms) AS p99_latency_ms
 		FROM api_metrics_raw
-		WHERE timestamp BETWEEN ? AND ?
+		WHERE organization_id = ? AND timestamp BETWEEN ? AND ?
 	`
 
-	args := []interface{}{timeRange.Start, timeRange.End}
+	args := []interface{}{organizationID, timeRange.Start, timeRange.End}
 
 	// Add optional filters
 	if filters.Service != "" {
@@ -300,7 +300,7 @@ type RouteFilters struct {
 }
 
 // GetSlowRoutes returns routes with highest latency
-func (e *Executor) GetSlowRoutes(ctx context.Context, timeRange TimeRange, limit int) ([]RouteMetrics, error) {
+func (e *Executor) GetSlowRoutes(ctx context.Context, organizationID int, timeRange TimeRange, limit int) ([]RouteMetrics, error) {
 	query := `
 		SELECT
 			service,
@@ -315,7 +315,7 @@ func (e *Executor) GetSlowRoutes(ctx context.Context, timeRange TimeRange, limit
 			quantile(0.95)(latency_ms) AS p95_latency_ms,
 			quantile(0.99)(latency_ms) AS p99_latency_ms
 		FROM api_metrics_raw
-		WHERE timestamp BETWEEN ? AND ?
+		WHERE organization_id = ? AND timestamp BETWEEN ? AND ?
 		GROUP BY service, environment, http_route, http_method
 		ORDER BY p99_latency_ms DESC
 		LIMIT ?
@@ -325,7 +325,7 @@ func (e *Executor) GetSlowRoutes(ctx context.Context, timeRange TimeRange, limit
 		limit = 20
 	}
 
-	rows, err := e.reader.Query(ctx, query, timeRange.Start, timeRange.End, limit)
+	rows, err := e.reader.Query(ctx, query, organizationID, timeRange.Start, timeRange.End, limit)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query slow routes: %w", err)
 	}
@@ -367,7 +367,7 @@ type ServiceStatus struct {
 }
 
 // GetServicesStatus returns the active/inactive status of all services
-func (e *Executor) GetServicesStatus(ctx context.Context, timeRange TimeRange) ([]ServiceStatus, error) {
+func (e *Executor) GetServicesStatus(ctx context.Context, organizationID int, timeRange TimeRange) ([]ServiceStatus, error) {
 	// We look back a bit further to find inactive services too,
 	// but strictly speaking we might want ALL services ever seen.
 	// For now, let's look at the provided timeRange (usually 24h or more).
@@ -377,12 +377,12 @@ func (e *Executor) GetServicesStatus(ctx context.Context, timeRange TimeRange) (
 			environment,
 			max(timestamp) as last_seen
 		FROM api_metrics_raw
-		WHERE timestamp >= ?
+		WHERE organization_id = ? AND timestamp >= ?
 		GROUP BY service, environment
 		ORDER BY last_seen DESC
 	`
 
-	rows, err := e.reader.Query(ctx, query, timeRange.Start)
+	rows, err := e.reader.Query(ctx, query, organizationID, timeRange.Start)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query service status: %w", err)
 	}
@@ -419,7 +419,7 @@ type ServiceDetail struct {
 }
 
 // GetServiceDetail returns detailed metrics and series for a single service
-func (e *Executor) GetServiceDetail(ctx context.Context, service string, timeRange TimeRange) (*ServiceDetail, error) {
+func (e *Executor) GetServiceDetail(ctx context.Context, organizationID int, service string, timeRange TimeRange) (*ServiceDetail, error) {
 	// 1. Get Aggregated Stats
 	statsQuery := `
 		SELECT
@@ -427,10 +427,10 @@ func (e *Executor) GetServiceDetail(ctx context.Context, service string, timeRan
 			countIf(is_error) / count() AS error_rate,
 			avg(latency_ms) AS avg_latency_ms
 		FROM api_metrics_raw
-		WHERE service = ? AND timestamp BETWEEN ? AND ?
+		WHERE organization_id = ? AND service = ? AND timestamp BETWEEN ? AND ?
 	`
 
-	row := e.reader.QueryRow(ctx, statsQuery, service, timeRange.Start, timeRange.End)
+	row := e.reader.QueryRow(ctx, statsQuery, organizationID, service, timeRange.Start, timeRange.End)
 
 	detail := &ServiceDetail{Service: service}
 	if err := row.Scan(&detail.RequestCount, &detail.ErrorRate, &detail.AvgLatencyMs); err != nil {
@@ -445,12 +445,12 @@ func (e *Executor) GetServiceDetail(ctx context.Context, service string, timeRan
 			countIf(is_error) AS error_count,
 			avg(latency_ms) AS avg_latency_ms
 		FROM api_metrics_raw
-		WHERE service = ? AND timestamp BETWEEN ? AND ?
+		WHERE organization_id = ? AND service = ? AND timestamp BETWEEN ? AND ?
 		GROUP BY time
 		ORDER BY time
 	`
 
-	rows, err := e.reader.Query(ctx, seriesQuery, service, timeRange.Start, timeRange.End)
+	rows, err := e.reader.Query(ctx, seriesQuery, organizationID, service, timeRange.Start, timeRange.End)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query service series: %w", err)
 	}

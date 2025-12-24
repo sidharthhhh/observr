@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/observer/backend/query-service/internal/auth"
 	"github.com/observer/backend/query-service/internal/query"
 	"github.com/rs/zerolog/log"
 )
@@ -28,7 +29,14 @@ func (h *ServicesMonitorHandler) HandleStatus(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	statuses, err := h.executor.GetServicesStatus(r.Context(), timeRange)
+	// Get organization ID
+	orgID, ok := auth.GetOrganizationIDFromRequest(r)
+	if !ok {
+		writeErrorResponse(w, http.StatusUnauthorized, "UNAUTHORIZED", "Invalid organization")
+		return
+	}
+
+	statuses, err := h.executor.GetServicesStatus(r.Context(), orgID, timeRange)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to get services status")
 		writeErrorResponse(w, http.StatusInternalServerError, "QUERY_ERROR", "Failed to retrieve services status")
@@ -52,7 +60,14 @@ func (h *ServicesMonitorHandler) HandleDetails(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	details, err := h.executor.GetServiceDetail(r.Context(), serviceName, timeRange)
+	// Get organization ID
+	orgID, ok := auth.GetOrganizationIDFromRequest(r)
+	if !ok {
+		writeErrorResponse(w, http.StatusUnauthorized, "UNAUTHORIZED", "Invalid organization")
+		return
+	}
+
+	details, err := h.executor.GetServiceDetail(r.Context(), orgID, serviceName, timeRange)
 	if err != nil {
 		log.Error().Err(err).Str("service", serviceName).Msg("Failed to get service details")
 		writeErrorResponse(w, http.StatusInternalServerError, "QUERY_ERROR", "Failed to retrieve service details")

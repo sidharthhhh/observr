@@ -40,18 +40,15 @@ func (m *AuthMiddleware) Middleware(next http.Handler) http.Handler {
 		}
 
 		// Validate API key
-		valid, err := m.authenticator.ValidateAPIKey(r.Context(), apiKey)
+		orgID, err := m.authenticator.ValidateAPIKey(r.Context(), apiKey)
 		if err != nil {
 			log.Error().Err(err).Msg("API key validation error")
-
-			// Fail open: allow request if validation service is down
-			// This prevents cascading failures
-			log.Warn().Msg("Failing open due to validation error")
-			next.ServeHTTP(w, r)
+			// Fail closed if DB error prevents validation
+			writeUnauthorized(w, "Validation service unavailable")
 			return
 		}
 
-		if !valid {
+		if orgID == 0 {
 			log.Warn().
 				Str("api_key", apiKey).
 				Str("path", r.URL.Path).
@@ -61,8 +58,9 @@ func (m *AuthMiddleware) Middleware(next http.Handler) http.Handler {
 			return
 		}
 
-		// Add API key to context for downstream handlers
+		// Add API key and OrgID to context
 		ctx := context.WithValue(r.Context(), "api_key", apiKey)
+		ctx = context.WithValue(ctx, "organization_id", orgID)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

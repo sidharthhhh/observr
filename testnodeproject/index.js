@@ -5,7 +5,7 @@ const { ObserverClient, observerMiddleware } = require('./local-sdk');
 // This client will collect metrics and send them to the Ingestion Service
 const observer = new ObserverClient({
     ingestUrl: 'http://localhost:8080', // URL of the Ingestion Service
-    apiKey: 'dev_api_key_insecure_change_in_production', // Default dev key
+    apiKey: 'obs_POU8e8PpR3F0jByziVnbC5rURyoW5adzdJEIh-G74u8', // Default dev key
     serviceName: 'test-node-service',
     environment: 'development',
 });
@@ -43,5 +43,5 @@ app.listen(PORT, async () => {
     console.log("Starting continuous load generation...");
     setInterval(() => {
         observer.track('GET', '/api/load', 200, Math.random() * 100);
-    }, 1000); // 1 request per second
+    }, 5000); // 1 request every 5 seconds
 });

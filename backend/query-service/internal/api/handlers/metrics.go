@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/observer/backend/query-service/internal/auth"
 	"github.com/observer/backend/query-service/internal/query"
 	"github.com/observer/backend/shared/models"
 	"github.com/rs/zerolog/log"
@@ -32,8 +33,15 @@ func (h *OverviewHandler) Handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Get organization ID
+	orgID, ok := auth.GetOrganizationIDFromRequest(r)
+	if !ok {
+		writeErrorResponse(w, http.StatusUnauthorized, "UNAUTHORIZED", "Invalid organization")
+		return
+	}
+
 	// Get overview metrics
-	metrics, err := h.executor.GetOverview(r.Context(), timeRange)
+	metrics, err := h.executor.GetOverview(r.Context(), orgID, timeRange)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to get overview metrics")
 		writeErrorResponse(w, http.StatusInternalServerError, "QUERY_ERROR", "Failed to retrieve metrics")
@@ -64,8 +72,15 @@ func (h *SeriesHandler) Handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Get organization ID
+	orgID, ok := auth.GetOrganizationIDFromRequest(r)
+	if !ok {
+		writeErrorResponse(w, http.StatusUnauthorized, "UNAUTHORIZED", "Invalid organization")
+		return
+	}
+
 	// Get series metrics
-	series, err := h.executor.GetOverviewSeries(r.Context(), timeRange)
+	series, err := h.executor.GetOverviewSeries(r.Context(), orgID, timeRange)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to get overview series")
 		writeErrorResponse(w, http.StatusInternalServerError, "QUERY_ERROR", "Failed to retrieve series")
@@ -96,8 +111,15 @@ func (h *ServicesHandler) Handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Get organization ID
+	orgID, ok := auth.GetOrganizationIDFromRequest(r)
+	if !ok {
+		writeErrorResponse(w, http.StatusUnauthorized, "UNAUTHORIZED", "Invalid organization")
+		return
+	}
+
 	// Get service metrics
-	services, err := h.executor.GetServices(r.Context(), timeRange)
+	services, err := h.executor.GetServices(r.Context(), orgID, timeRange)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to get service metrics")
 		writeErrorResponse(w, http.StatusInternalServerError, "QUERY_ERROR", "Failed to retrieve services")
@@ -135,8 +157,15 @@ func (h *RoutesHandler) Handle(w http.ResponseWriter, r *http.Request) {
 		Limit:       parseInt(r.URL.Query().Get("limit"), 100),
 	}
 
+	// Get organization ID
+	orgID, ok := auth.GetOrganizationIDFromRequest(r)
+	if !ok {
+		writeErrorResponse(w, http.StatusUnauthorized, "UNAUTHORIZED", "Invalid organization")
+		return
+	}
+
 	// Get route metrics
-	routes, err := h.executor.GetRoutes(r.Context(), timeRange, filters)
+	routes, err := h.executor.GetRoutes(r.Context(), orgID, timeRange, filters)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to get route metrics")
 		writeErrorResponse(w, http.StatusInternalServerError, "QUERY_ERROR", "Failed to retrieve routes")
@@ -170,8 +199,15 @@ func (h *SlowRoutesHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	// Parse limit
 	limit := parseInt(r.URL.Query().Get("limit"), 20)
 
+	// Get organization ID
+	orgID, ok := auth.GetOrganizationIDFromRequest(r)
+	if !ok {
+		writeErrorResponse(w, http.StatusUnauthorized, "UNAUTHORIZED", "Invalid organization")
+		return
+	}
+
 	// Get slow routes
-	routes, err := h.executor.GetSlowRoutes(r.Context(), timeRange, limit)
+	routes, err := h.executor.GetSlowRoutes(r.Context(), orgID, timeRange, limit)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to get slow routes")
 		writeErrorResponse(w, http.StatusInternalServerError, "QUERY_ERROR", "Failed to retrieve slow routes")

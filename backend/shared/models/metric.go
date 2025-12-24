@@ -9,6 +9,9 @@ type MetricEvent struct {
 	Service     string `json:"service" validate:"required"`
 	Environment string `json:"environment" validate:"required"`
 
+	// Auth identification
+	OrganizationID int `json:"organization_id"` // Resolved from API Key
+
 	// Timing
 	Timestamp int64 `json:"timestamp" validate:"required"` // Unix nanoseconds
 
@@ -25,7 +28,7 @@ type MetricEvent struct {
 // HTTPDetails contains HTTP-specific request information
 type HTTPDetails struct {
 	Method     string `json:"method" validate:"required,oneof=GET POST PUT PATCH DELETE HEAD OPTIONS"`
-	Route      string `json:"route" validate:"required"`      // Normalized route (e.g., /users/:id)
+	Route      string `json:"route" validate:"required"` // Normalized route (e.g., /users/:id)
 	StatusCode int    `json:"status_code" validate:"required,gte=100,lte=599"`
 }
 
@@ -40,6 +43,7 @@ func (m *MetricEvent) ToClickHouseRow() map[string]interface{} {
 	return map[string]interface{}{
 		"service":          m.Service,
 		"environment":      m.Environment,
+		"organization_id":  uint32(m.OrganizationID),
 		"timestamp":        time.Unix(0, m.Timestamp),
 		"http_method":      m.HTTP.Method,
 		"http_route":       m.HTTP.Route,
@@ -55,9 +59,9 @@ func (m *MetricEvent) ToClickHouseRow() map[string]interface{} {
 func (m *MetricEvent) Validate() error {
 	// Check for high-cardinality fields that shouldn't be in the route
 	// This is a basic check; more sophisticated validation can be added
-	
+
 	// Status code determines error status
 	m.Error.IsError = m.HTTP.StatusCode >= 400
-	
+
 	return nil
 }

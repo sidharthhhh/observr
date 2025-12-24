@@ -16,7 +16,7 @@ func main() {
 	// Note: Ingestion URL is http://localhost:8080 because we are running outside Docker
 	config := observer.DefaultConfig(
 		"http://localhost:8080",
-		"dev_api_key_insecure_change_in_production",
+		"pk_test_admin_12345",
 		"test-go-service",
 		"development",
 	)
@@ -56,7 +56,7 @@ func main() {
 		time.Sleep(2 * time.Second)
 
 		client := &http.Client{}
-		endpoints := []string{"http://localhost:8082/health", "http://localhost:8082/api/data"}
+		endpoints := []string{"http://localhost:8085/health", "http://localhost:8085/api/data"}
 
 		for {
 			url := endpoints[rand.Intn(len(endpoints))]
@@ -69,13 +69,13 @@ func main() {
 			resp.Body.Close()
 
 			// Sleep a bit to not overwhelm random ports
-			time.Sleep(100 * time.Millisecond)
+			time.Sleep(5 * time.Second)
 		}
 		fmt.Println("Load generation complete.")
 	}()
 
-	fmt.Println("Starting test Go server on :8082...")
-	if err := http.ListenAndServe(":8082", handler); err != nil {
+	fmt.Println("Starting test Go server on :8085...")
+	if err := http.ListenAndServe(":8085", handler); err != nil {
 		log.Fatalf("Server failed: %v", err)
 	}
 }

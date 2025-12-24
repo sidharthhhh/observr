@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS api_metrics_raw (
     -- Service identification
     service LowCardinality(String) COMMENT 'Service name from agent configuration',
     environment LowCardinality(String) COMMENT 'Environment (production, staging, development)',
+    organization_id UInt32 COMMENT 'Organization ID associated with the API key',
     
     -- Timestamp
     timestamp DateTime64(3) COMMENT 'Request timestamp in milliseconds',

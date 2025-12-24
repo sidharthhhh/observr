@@ -53,6 +53,15 @@ func (h *IngestHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	// Sanitize event
 	h.sanitizeEvent(&event)
 
+	// Set Organization ID from context
+	if orgID, ok := r.Context().Value("organization_id").(int); ok {
+		event.OrganizationID = orgID
+	} else {
+		log.Error().Msg("Organization ID not found in context")
+		writeErrorResponse(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Internal Server Error")
+		return
+	}
+
 	// Enqueue to Redis Stream
 	if err := h.producer.Push(r.Context(), &event); err != nil {
 		log.Error().Err(err).Msg("Failed to enqueue event")

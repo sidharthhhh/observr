@@ -147,6 +147,8 @@ func NewRouter(executor *query.Executor, obs *observer.Client, authStore *authst
 
 	// API routes
 	r.Route("/api", func(r chi.Router) {
+		r.Use(auth.Middleware)
+
 		// Overview metrics
 		overviewHandler := handlers.NewOverviewHandler(executor)
 		r.Get("/overview", overviewHandler.Handle)

@@ -76,6 +76,7 @@ services:
       - REDIS_STREAM_NAME=observer_telemetry
       - LOG_LEVEL=info
       - API_KEY_CACHE_TTL=300
+      - POSTGRES_URL=postgres://observer:observer123@postgres:5432/observer_auth?sslmode=disable
     depends_on:
       redis:
         condition: service_healthy

@@ -2,10 +2,13 @@ package auth
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/go-redis/redis/v8"
+	_ "github.com/lib/pq"
 	"github.com/observer/backend/shared/config"
 	"github.com/rs/zerolog/log"
 )
@@ -14,64 +17,61 @@ import (
 // Uses Redis cache for fast lookups
 type APIKeyAuthenticator struct {
 	redisClient *redis.Client
+	db          *sql.DB
 	cacheTTL    time.Duration
 }
 
 // NewAPIKeyAuthenticator creates a new API key authenticator
-func NewAPIKeyAuthenticator(redisClient *redis.Client, cfg *config.Config) *APIKeyAuthenticator {
-	auth := &APIKeyAuthenticator{
+func NewAPIKeyAuthenticator(redisClient *redis.Client, db *sql.DB, cfg *config.Config) *APIKeyAuthenticator {
+	return &APIKeyAuthenticator{
 		redisClient: redisClient,
+		db:          db,
 		cacheTTL:    5 * time.Minute, // Cache API keys for 5 minutes
 	}
-
-	// Start background refresh
-	go auth.refreshCache()
-
-	return auth
 }
 
-// ValidateAPIKey checks if the given API key is valid
-func (a *APIKeyAuthenticator) ValidateAPIKey(ctx context.Context, apiKey string) (bool, error) {
+// ValidateAPIKey checks if the given API key is valid and returns the organization ID
+func (a *APIKeyAuthenticator) ValidateAPIKey(ctx context.Context, apiKey string) (int, error) {
 	if apiKey == "" {
-		return false, nil
+		return 0, nil
 	}
 
 	// Check cache first
 	cacheKey := fmt.Sprintf("apikey:%s", apiKey)
-	result, err := a.redisClient.Get(ctx, cacheKey).Result()
+	val, err := a.redisClient.Get(ctx, cacheKey).Result()
 
-	if err == redis.Nil {
-		// Not in cache, validate from source
-		// In production, you'd query ClickHouse or a dedicated auth service
-		// For MVP, we accept any non-empty key and cache it
+	if err == nil {
+		// Found in cache
+		// Value should be the org ID
+		orgID, _ := strconv.Atoi(val)
+		if orgID > 0 {
+			return orgID, nil
+		}
+		// If value is "valid" (legacy), treat as invalid implementation need re-fetch
+	} else if err != redis.Nil {
+		// Real Redis error
+		log.Error().Err(err).Msg("Redis error during API key validation")
+		// Fallthrough to DB
+	}
 
-		log.Debug().Str("api_key", apiKey).Msg("API key not in cache, accepting")
+	// Fetch from DB
+	var orgID int
+	query := `SELECT id FROM organizations WHERE api_key = $1`
+	err = a.db.QueryRowContext(ctx, query, apiKey).Scan(&orgID)
 
-		// Cache the key
-		a.redisClient.Set(ctx, cacheKey, "valid", a.cacheTTL)
-		return true, nil
+	if err == sql.ErrNoRows {
+		// Invalid API key
+		log.Warn().Str("api_key", apiKey).Msg("Invalid API key")
+		return 0, nil
 	} else if err != nil {
-		// Redis error, fail open (accept the request)
-		log.Warn().Err(err).Msg("Redis error during API key validation, failing open")
-		return true, nil
+		log.Error().Err(err).Msg("Database error during API key validation")
+		return 0, err
 	}
 
-	// Key found in cache
-	return result == "valid", nil
-}
+	// Cache the result
+	a.redisClient.Set(ctx, cacheKey, strconv.Itoa(orgID), a.cacheTTL)
 
-// refreshCache periodically refreshes the API key cache
-// In production, this would fetch valid keys from ClickHouse
-func (a *APIKeyAuthenticator) refreshCache() {
-	ticker := time.NewTicker(1 * time.Minute)
-	defer ticker.Stop()
-
-	for range ticker.C {
-		// TODO: Fetch valid API keys from ClickHouse api_keys table
-		// For now, this is a placeholder
-
-		log.Debug().Msg("API key cache refresh (placeholder)")
-	}
+	return orgID, nil
 }
 
 // InvalidateKey removes a key from the cache
