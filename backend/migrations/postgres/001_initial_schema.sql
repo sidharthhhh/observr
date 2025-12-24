@@ -7,6 +7,10 @@ CREATE TABLE IF NOT EXISTS organizations (
     name VARCHAR(255) NOT NULL,
     tier VARCHAR(50) NOT NULL DEFAULT 'basic', -- 'basic' or 'premium'
     api_key VARCHAR(255) UNIQUE NOT NULL,
+    logo_url VARCHAR(255),
+    brand_color VARCHAR(50) DEFAULT '#3b82f6',
+    website VARCHAR(255),
+    description TEXT,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

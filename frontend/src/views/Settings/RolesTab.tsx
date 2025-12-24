@@ -84,6 +84,8 @@ export const RolesTab: React.FC = () => {
                             <div className="role-actions">
                                 <button
                                     className="btn-small"
+                                    disabled={role.is_system}
+                                    title={role.is_system ? "System roles cannot be modified" : "Edit permissions for this role"}
                                     onClick={() => {
                                         setSelectedRole(role);
                                         setShowEditPermissionsModal(true);
@@ -284,8 +286,13 @@ export const RolesTab: React.FC = () => {
                     font-weight: 500;
                 }
 
-                .btn-small:hover {
+                .btn-small:hover:not(:disabled) {
                     background: #4b5563;
+                }
+
+                .btn-small:disabled {
+                    opacity: 0.5;
+                    cursor: not-allowed;
                 }
 
                 .btn-danger {

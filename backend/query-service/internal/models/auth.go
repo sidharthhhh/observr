@@ -4,24 +4,32 @@ import "time"
 
 // Organization represents a tenant in the multi-tenant system
 type Organization struct {
-	ID        int       `json:"id"`
-	Name      string    `json:"name"`
-	Tier      string    `json:"tier"` // basic, premium
-	APIKey    string    `json:"api_key,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID          int       `json:"id"`
+	Name        string    `json:"name"`
+	Tier        string    `json:"tier"` // basic, premium
+	APIKey      string    `json:"api_key,omitempty"`
+	LogoURL     *string   `json:"logo_url,omitempty"`
+	BrandColor  *string   `json:"brand_color,omitempty"`
+	Website     *string   `json:"website,omitempty"`
+	Description *string   `json:"description,omitempty"`
+	Status      string    `json:"status"`               // active, suspended, deleted
+	MaxUsers    int       `json:"max_users"`            // maximum allowed users
+	CreatedBy   *int      `json:"created_by,omitempty"` // admin who created it
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 // User represents a user in the system
 type User struct {
-	ID             int       `json:"id"`
-	OrganizationID int       `json:"organization_id"`
-	Email          string    `json:"email"`
-	PasswordHash   string    `json:"-"` // Never send password in JSON
-	FullName       string    `json:"full_name"`
-	IsActive       bool      `json:"is_active"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	ID              int       `json:"id"`
+	OrganizationID  int       `json:"organization_id"`
+	Email           string    `json:"email"`
+	PasswordHash    string    `json:"-"` // Never send password in JSON
+	FullName        string    `json:"full_name"`
+	IsActive        bool      `json:"is_active"`
+	IsPlatformAdmin bool      `json:"is_platform_admin"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
 
 	// Relations (populated when needed)
 	Organization *Organization `json:"organization,omitempty"`
@@ -122,4 +130,13 @@ type AuditLog struct {
 	Details        string    `json:"details,omitempty"` // JSON string
 	IPAddress      string    `json:"ip_address,omitempty"`
 	CreatedAt      time.Time `json:"created_at"`
+}
+
+// UpdateOrganizationRequest represents a request to update organization details
+type UpdateOrganizationRequest struct {
+	Name        *string `json:"name,omitempty"`
+	LogoURL     *string `json:"logo_url,omitempty"`
+	BrandColor  *string `json:"brand_color,omitempty"`
+	Website     *string `json:"website,omitempty"`
+	Description *string `json:"description,omitempty"`
 }

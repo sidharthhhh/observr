@@ -1,7 +1,3 @@
-/**
- * Main App Component with Routing and Layout
- */
-
 import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -18,6 +14,11 @@ import { ActiveServicesView } from '@/views/ActiveServices/ActiveServicesView';
 import { AlertsView } from '@/views/Alerts/AlertsView';
 import { LoginPage, RegisterPage } from '@/views/Auth';
 import Settings from '@/views/Settings';
+import { AdminLayout } from '@/views/Admin';
+import { Dashboard } from '@/views/Admin/Dashboard';
+import { Organizations } from '@/views/Admin/Organizations';
+import { Users } from '@/views/Admin/Users';
+import { AdminSettings } from '@/views/Admin/Settings';
 
 
 // Create React Query client
@@ -38,6 +39,17 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 
     if (!user) {
         return <Navigate to="/login" state={{ from: location }} replace />;
+    }
+
+    return <>{children}</>;
+};
+
+// Admin Route wrapper
+const AdminRoute = ({ children }: { children: React.ReactNode }) => {
+    const user = useAuthStore((state) => state.user);
+
+    if (!user?.is_platform_admin) {
+        return <Navigate to="/settings" replace />;
     }
 
     return <>{children}</>;
@@ -73,12 +85,28 @@ function App() {
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/register" element={<RegisterPage />} />
 
+                    {/* Admin Routes */}
+                    <Route path="/admin/*" element={
+                        <ProtectedRoute>
+                            <AdminRoute>
+                                <AdminLayout>
+                                    <Routes>
+                                        <Route path="/dashboard" element={<Dashboard />} />
+                                        <Route path="/organizations" element={<Organizations />} />
+                                        <Route path="/users" element={<Users />} />
+                                        <Route path="/settings" element={<AdminSettings />} />
+                                    </Routes>
+                                </AdminLayout>
+                            </AdminRoute>
+                        </ProtectedRoute>
+                    } />
+
                     {/* Protected Routes */}
                     <Route path="/*" element={
                         <ProtectedRoute>
                             <Layout>
                                 <Routes>
-                                    <Route path="/" element={<Navigate to="/settings" replace />} />
+                                    <Route path="/" element={<Navigate to="/overview" replace />} />
                                     <Route path="/overview" element={<OverviewView />} />
                                     <Route path="/services" element={<ServicesView />} />
                                     <Route path="/active-services" element={<ActiveServicesView />} />

@@ -15,6 +15,19 @@ export interface Permission {
     tier?: string;
 }
 
+export interface Organization {
+    id: number;
+    name: string;
+    tier: string;
+    api_key?: string;
+    logo_url?: string;
+    brand_color?: string;
+    website?: string;
+    description?: string;
+    created_at: string;
+    updated_at: string;
+}
+
 export interface User {
     id: number;
     organization_id: number;
@@ -28,6 +41,7 @@ export interface User {
 
 interface SettingsState {
     // State
+    organization: Organization | null;
     users: User[];
     roles: Role[];
     permissions: Permission[];
@@ -35,6 +49,8 @@ interface SettingsState {
     error: string | null;
 
     // Actions
+    fetchOrganization: () => Promise<void>;
+    updateOrganization: (data: Partial<Organization>) => Promise<void>;
     fetchUsers: () => Promise<void>;
     fetchRoles: () => Promise<void>;
     fetchPermissions: () => Promise<void>;
@@ -51,11 +67,59 @@ interface SettingsState {
 const API_BASE = '/api/v1';
 
 export const useSettingsStore = create<SettingsState>((set, get) => ({
+    organization: null,
     users: [],
     roles: [],
     permissions: [],
     loading: false,
     error: null,
+
+    fetchOrganization: async () => {
+        set({ loading: true, error: null });
+        try {
+            const token = localStorage.getItem('auth-storage');
+            const authData = token ? JSON.parse(token) : null;
+
+            const response = await fetch(`${API_BASE}/admin/organization`, {
+                headers: {
+                    'Authorization': `Bearer ${authData?.state?.token}`,
+                },
+            });
+
+            if (!response.ok) throw new Error('Failed to fetch organization details');
+
+            const organization = await response.json();
+            set({ organization, loading: false });
+        } catch (error) {
+            set({ error: (error as Error).message, loading: false });
+            throw error;
+        }
+    },
+
+    updateOrganization: async (data: Partial<Organization>) => {
+        set({ loading: true, error: null });
+        try {
+            const token = localStorage.getItem('auth-storage');
+            const authData = token ? JSON.parse(token) : null;
+
+            const response = await fetch(`${API_BASE}/admin/organization`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${authData?.state?.token}`,
+                },
+                body: JSON.stringify(data),
+            });
+
+            if (!response.ok) throw new Error('Failed to update organization');
+
+            const organization = await response.json();
+            set({ organization, loading: false });
+        } catch (error) {
+            set({ error: (error as Error).message, loading: false });
+            throw error;
+        }
+    },
 
     fetchUsers: async () => {
         set({ loading: true, error: null });
@@ -144,6 +208,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
             if (!response.ok) throw new Error('Failed to invite user');
 
+            const data = await response.json();
             await get().fetchUsers(); // Refresh users list
             set({ loading: false });
         } catch (error) {

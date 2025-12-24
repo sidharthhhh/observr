@@ -10,18 +10,23 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/observer/backend/query-service/internal/auth"
 	"github.com/observer/backend/query-service/internal/authstore"
+	"github.com/observer/backend/query-service/internal/email"
 	"github.com/observer/backend/query-service/internal/models"
 	"github.com/rs/zerolog/log"
 )
 
 // UserHandler handles user management endpoints
 type UserHandler struct {
-	store *authstore.Store
+	store        *authstore.Store
+	emailService *email.EmailService
 }
 
 // NewUserHandler creates a new user handler
-func NewUserHandler(store *authstore.Store) *UserHandler {
-	return &UserHandler{store: store}
+func NewUserHandler(store *authstore.Store, emailService *email.EmailService) *UserHandler {
+	return &UserHandler{
+		store:        store,
+		emailService: emailService,
+	}
 }
 
 // ListUsers handles GET /api/v1/users
@@ -156,16 +161,26 @@ func (h *UserHandler) InviteUser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Send invitation email
+	// TODO: Get frontend URL from config/env
+	loginURL := "http://localhost:5173/login"
+
+	if err := h.emailService.SendInvitation(req.Email, tempPassword, loginURL); err != nil {
+		log.Error().Err(err).Str("email", req.Email).Msg("Failed to send invitation email")
+		// We still indicate success since the user was created.
+		// In a real app, we might want to return a warning or have a "resend invite" endpoint.
+	}
+
 	// Load roles for response
 	roles, err := h.store.GetUserRoles(user.ID)
 	if err == nil {
 		user.Roles = roles
 	}
 
-	// Return user with temp password (in production, send via email)
+	// Return user WITHOUT temp password
 	response := map[string]interface{}{
-		"user":          user,
-		"temp_password": tempPassword,
+		"user":    user,
+		"message": "Invitation sent successfully",
 	}
 
 	w.Header().Set("Content-Type", "application/json")

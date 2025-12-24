@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/observer/backend/query-service/internal/admin"
 	"github.com/observer/backend/query-service/internal/auth"
 	"github.com/observer/backend/query-service/internal/authstore"
 	"github.com/observer/backend/query-service/internal/models"
@@ -14,12 +15,16 @@ import (
 
 // AuthHandler handles authentication endpoints
 type AuthHandler struct {
-	store *authstore.Store
+	store      *authstore.Store
+	adminStore *admin.Store
 }
 
 // NewAuthHandler creates a new auth handler
-func NewAuthHandler(store *authstore.Store) *AuthHandler {
-	return &AuthHandler{store: store}
+func NewAuthHandler(store *authstore.Store, adminStore *admin.Store) *AuthHandler {
+	return &AuthHandler{
+		store:      store,
+		adminStore: adminStore,
+	}
 }
 
 // Register handles organization registration
@@ -96,6 +101,16 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Check platform admin status (likely false for new registrations, but good to check)
+	isAdmin, _ := h.adminStore.IsAdmin(user.ID)
+	user.IsPlatformAdmin = isAdmin
+
+	// Load user roles for response
+	roles, err := h.store.GetUserRoles(user.ID)
+	if err == nil {
+		user.Roles = roles
+	}
+
 	// Get user permissions
 	permissions, err := h.store.GetUserPermissions(user.ID)
 	if err != nil {
@@ -135,21 +150,33 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	// Get user by email
 	user, err := h.store.GetUserByEmail(req.Email)
 	if err != nil {
+		log.Warn().Err(err).Str("email", req.Email).Msg("Login failed: User not found")
 		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
 		return
 	}
 
 	// Check password
 	if !auth.CheckPassword(req.Password, user.PasswordHash) {
+		log.Warn().Str("email", req.Email).Msg("Login failed: Password mismatch")
 		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
 		return
 	}
 
 	// Check if user is active
 	if !user.IsActive {
+		log.Warn().Str("email", req.Email).Msg("Login failed: User inactive")
 		http.Error(w, "Account is disabled", http.StatusForbidden)
 		return
 	}
+
+	// Check platform admin status
+	isAdmin, err := h.adminStore.IsAdmin(user.ID)
+	if err != nil {
+		log.Error().Err(err).Msg("Failed to check admin status")
+		// Don't fail login, just treat as non-admin
+		isAdmin = false
+	}
+	user.IsPlatformAdmin = isAdmin
 
 	// Get organization
 	org, err := h.store.GetOrganizationByID(user.OrganizationID)
@@ -157,6 +184,12 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		log.Error().Err(err).Msg("Failed to get organization")
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
+	}
+
+	// Load user roles for response
+	roles, err := h.store.GetUserRoles(user.ID)
+	if err == nil {
+		user.Roles = roles
 	}
 
 	// Get user permissions

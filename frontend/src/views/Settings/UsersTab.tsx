@@ -8,6 +8,9 @@ export const UsersTab: React.FC = () => {
     const [selectedUser, setSelectedUser] = useState<User | null>(null);
     const [showEditRolesModal, setShowEditRolesModal] = useState(false);
 
+    const [tempPassword, setTempPassword] = useState<string | null>(null);
+    const [justInvitedEmail, setJustInvitedEmail] = useState<string | null>(null);
+
     useEffect(() => {
         fetchUsers();
         fetchRoles();
@@ -24,6 +27,10 @@ export const UsersTab: React.FC = () => {
             await inviteUser(email, fullName, roleIds);
             setShowInviteModal(false);
             e.currentTarget.reset();
+
+            // Show success modal
+            setJustInvitedEmail(email);
+            setTempPassword('email-sent'); // Using this to trigger modal for now, will refactor modal content next
         } catch (error) {
             console.error('Failed to invite user:', error);
         }
@@ -55,6 +62,11 @@ export const UsersTab: React.FC = () => {
                 console.error('Failed to delete user:', error);
             }
         }
+    };
+
+    const copyToClipboard = (text: string) => {
+        navigator.clipboard.writeText(text);
+        alert('Password copied to clipboard!');
     };
 
     return (
@@ -157,6 +169,30 @@ export const UsersTab: React.FC = () => {
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Success Modal */}
+            {tempPassword && (
+                <div className="modal-overlay">
+                    <div className="modal-content success-modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="success-icon">✉️</div>
+                        <h3>Invitation Sent</h3>
+                        <p>An invitation email has been sent to <strong>{justInvitedEmail}</strong>.</p>
+                        <p className="info-text">They will receive instructions to set their password.</p>
+
+                        <div className="modal-actions center">
+                            <button
+                                className="btn-primary"
+                                onClick={() => {
+                                    setTempPassword(null);
+                                    setJustInvitedEmail(null);
+                                }}
+                            >
+                                Done
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}
@@ -374,6 +410,10 @@ export const UsersTab: React.FC = () => {
                     margin-top: 20px;
                 }
 
+                .modal-actions.center {
+                    justify-content: center;
+                }
+
                 .modal-actions button {
                     padding: 10px 20px;
                     border: none;
@@ -395,6 +435,62 @@ export const UsersTab: React.FC = () => {
                     padding: 40px;
                     text-align: center;
                     color: #ccc;
+                }
+
+                /* Success Modal Styles */
+                .success-modal {
+                    text-align: center;
+                }
+
+                .success-icon {
+                    width: 60px;
+                    height: 60px;
+                    background: #10b981;
+                    color: white;
+                    border-radius: 50%;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 30px;
+                    margin: 0 auto 20px;
+                }
+
+                .warning-text {
+                    color: #fbbf24;
+                    font-size: 14px;
+                    margin: 10px 0;
+                }
+
+                .password-display {
+                    background: #0f0f1e;
+                    border: 1px solid #2a2a3e;
+                    border-radius: 8px;
+                    padding: 15px;
+                    margin: 20px 0;
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                }
+
+                .password-display code {
+                    font-family: monospace;
+                    font-size: 18px;
+                    color: #10b981;
+                    font-weight: bold;
+                }
+
+                .btn-copy {
+                    background: #374151;
+                    color: white;
+                    border: none;
+                    padding: 5px 10px;
+                    border-radius: 4px;
+                    cursor: pointer;
+                    font-size: 12px;
+                }
+
+                .btn-copy:hover {
+                    background: #4b5563;
                 }
             `}</style>
         </div>

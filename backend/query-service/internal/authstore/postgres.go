@@ -32,6 +32,11 @@ func (s *Store) Close() error {
 	return s.db.Close()
 }
 
+// DB returns the underlying database connection
+func (s *Store) DB() *sql.DB {
+	return s.db
+}
+
 // CreateOrganization creates a new organization
 func (s *Store) CreateOrganization(org *models.Organization) error {
 	query := `
@@ -43,13 +48,38 @@ func (s *Store) CreateOrganization(org *models.Organization) error {
 		Scan(&org.ID, &org.CreatedAt, &org.UpdatedAt)
 }
 
+// UpdateOrganization updates organization details
+func (s *Store) UpdateOrganization(org *models.Organization) error {
+	query := `
+		UPDATE organizations
+		SET name = $1, logo_url = $2, brand_color = $3, website = $4, description = $5, updated_at = CURRENT_TIMESTAMP
+		WHERE id = $6
+	`
+	result, err := s.db.Exec(query, org.Name, org.LogoURL, org.BrandColor, org.Website, org.Description, org.ID)
+	if err != nil {
+		return err
+	}
+
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rows == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
 // GetOrganizationByID retrieves an organization by ID
 func (s *Store) GetOrganizationByID(id int) (*models.Organization, error) {
-	query := `SELECT id, name, tier, api_key, created_at, updated_at FROM organizations WHERE id = $1`
+	query := `
+		SELECT id, name, tier, api_key, logo_url, brand_color, website, description, created_at, updated_at 
+		FROM organizations WHERE id = $1
+	`
 
 	org := &models.Organization{}
 	err := s.db.QueryRow(query, id).Scan(
-		&org.ID, &org.Name, &org.Tier, &org.APIKey, &org.CreatedAt, &org.UpdatedAt,
+		&org.ID, &org.Name, &org.Tier, &org.APIKey, &org.LogoURL, &org.BrandColor, &org.Website, &org.Description, &org.CreatedAt, &org.UpdatedAt,
 	)
 	if err != nil {
 		return nil, err
@@ -423,4 +453,15 @@ func (s *Store) CreateAuditLog(log *models.AuditLog) error {
 		log.Details,
 		log.IPAddress,
 	).Scan(&log.ID, &log.CreatedAt)
+}
+
+// UpdateUserPassword updates a user's password hash
+func (s *Store) UpdateUserPassword(userID int, passwordHash string) error {
+	query := `
+		UPDATE users
+		SET password_hash = $2, updated_at = CURRENT_TIMESTAMP
+		WHERE id = $1
+	`
+	_, err := s.db.Exec(query, userID, passwordHash)
+	return err
 }

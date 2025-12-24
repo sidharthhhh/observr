@@ -159,3 +159,83 @@ func (h *AdminHandler) GetOrganization(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(org)
 }
+
+// UpdateOrganization updates organization details
+func (h *AdminHandler) UpdateOrganization(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.GetUserFromContext(r.Context())
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	var req models.UpdateOrganizationRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	// Update only fields that are provided
+	org := &models.Organization{
+		ID: claims.OrganizationID,
+	}
+
+	// Get existing organization first
+	existingOrg, err := h.store.GetOrganizationByID(claims.OrganizationID)
+	if err != nil {
+		log.Error().Err(err).Msg("Failed to get organization")
+		http.Error(w, "Failed to get organization", http.StatusInternalServerError)
+		return
+	}
+
+	// Copy existing values
+	org.Name = existingOrg.Name
+	org.Tier = existingOrg.Tier
+	org.APIKey = existingOrg.APIKey
+	org.Status = existingOrg.Status
+	org.MaxUsers = existingOrg.MaxUsers
+	org.CreatedBy = existingOrg.CreatedBy
+
+	// Update only provided fields
+	if req.Name != nil {
+		org.Name = *req.Name
+	} else {
+		org.Name = existingOrg.Name
+	}
+	if req.LogoURL != nil {
+		org.LogoURL = req.LogoURL
+	} else {
+		org.LogoURL = existingOrg.LogoURL
+	}
+	if req.BrandColor != nil {
+		org.BrandColor = req.BrandColor
+	} else {
+		org.BrandColor = existingOrg.BrandColor
+	}
+	if req.Website != nil {
+		org.Website = req.Website
+	} else {
+		org.Website = existingOrg.Website
+	}
+	if req.Description != nil {
+		org.Description = req.Description
+	} else {
+		org.Description = existingOrg.Description
+	}
+
+	if err := h.store.UpdateOrganization(org); err != nil {
+		log.Error().Err(err).Msg("Failed to update organization")
+		http.Error(w, "Failed to update organization", http.StatusInternalServerError)
+		return
+	}
+
+	// Fetch updated organization to return
+	updatedOrg, err := h.store.GetOrganizationByID(claims.OrganizationID)
+	if err != nil {
+		log.Error().Err(err).Msg("Failed to get updated organization")
+		http.Error(w, "Organization updated but failed to fetch details", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(updatedOrg)
+}

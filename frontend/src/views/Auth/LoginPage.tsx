@@ -21,7 +21,17 @@ export const LoginPage = () => {
         try {
             await login(email, password);
             toast.success('Welcome back!');
-            navigate('/settings');
+
+            // Perform a small delay to ensure state is settled if persistence is laggy
+            // (though await login() should be enough, sometimes persisted state takes a tick)
+
+            // Check user role for redirect
+            const currentUser = useAuthStore.getState().user;
+            if (currentUser?.is_platform_admin) {
+                navigate('/admin/dashboard');
+            } else {
+                navigate('/overview');
+            }
         } catch (error) {
             toast.error('Invalid email or password');
         } finally {

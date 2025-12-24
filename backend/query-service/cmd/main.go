@@ -9,9 +9,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/observer/backend/query-service/internal/admin"
 	"github.com/observer/backend/query-service/internal/api"
 	"github.com/observer/backend/query-service/internal/auth"
 	"github.com/observer/backend/query-service/internal/authstore"
+	"github.com/observer/backend/query-service/internal/email"
 	"github.com/observer/backend/query-service/internal/query"
 	"github.com/observer/backend/query-service/internal/storage"
 	"github.com/observer/backend/shared/config"
@@ -116,8 +118,31 @@ func main() {
 		}
 	}()
 
-	// Create HTTP router with observer instance and auth store
-	router := api.NewRouter(executor, obs, authStore)
+	// Initialize admin store (uses same DB connection pool)
+	var adminStore *admin.Store
+	if authStore != nil {
+		adminStore = admin.NewStore(authStore.DB())
+		log.Info().Msg("Admin store initialized")
+	}
+
+	// Initialize Email Service
+	smtpHost := os.Getenv("SMTP_HOST")
+	smtpPort := 587
+	if portStr := os.Getenv("SMTP_PORT"); portStr != "" {
+		fmt.Sscanf(portStr, "%d", &smtpPort)
+	}
+	smtpUser := os.Getenv("SMTP_USER")
+	smtpPass := os.Getenv("SMTP_PASSWORD")
+	smtpFrom := os.Getenv("SMTP_FROM")
+	if smtpFrom == "" {
+		smtpFrom = "noreply@observr.com"
+	}
+
+	emailService := email.NewEmailService(smtpHost, smtpPort, smtpUser, smtpPass, smtpFrom)
+	log.Info().Str("host", smtpHost).Msg("Email service initialized")
+
+	// Create HTTP router with observer instance, auth store, and admin store
+	router := api.NewRouter(executor, obs, authStore, adminStore, emailService)
 
 	// Create HTTP server
 	server := &http.Server{

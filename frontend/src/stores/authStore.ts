@@ -6,12 +6,29 @@ interface User {
     email: string;
     full_name: string;
     organization_id: number;
+    is_platform_admin: boolean;
+    roles?: {
+        id: number;
+        name: string;
+        is_system: boolean;
+        permissions?: {
+            id: number;
+            name: string;
+            description: string;
+            tier?: string;
+        }[];
+    }[];
 }
 
 interface Organization {
     id: number;
     name: string;
     tier: string;
+    api_key?: string;
+    logo_url?: string;
+    brand_color?: string;
+    website?: string;
+    description?: string;
 }
 
 interface AuthState {
@@ -24,6 +41,7 @@ interface AuthState {
     login: (email: string, password: string) => Promise<void>;
     register: (data: RegisterData) => Promise<void>;
     logout: () => void;
+    fetchProfile: () => Promise<void>;
     hasPermission: (permission: string) => boolean;
     hasTier: (tier: string) => boolean;
 }
@@ -97,6 +115,35 @@ export const useAuthStore = create<AuthState>()(
                 } catch (error) {
                     console.error('Registration error:', error);
                     throw error;
+                }
+            },
+
+            fetchProfile: async () => {
+                try {
+                    const { token } = get();
+                    if (!token) return;
+
+                    const response = await fetch('/api/v1/profile', {
+                        headers: {
+                            'Authorization': `Bearer ${token}`,
+                        },
+                    });
+
+                    if (!response.ok) {
+                        throw new Error('Failed to fetch profile');
+                    }
+
+                    const user = await response.json();
+
+                    set({
+                        user: user,
+                        organization: user.organization,
+                        permissions: user.roles?.flatMap((r: any) =>
+                            r.permissions?.map((p: any) => p.name) || []
+                        ) || [],
+                    });
+                } catch (error) {
+                    console.error('Fetch profile error:', error);
                 }
             },
 

@@ -5,9 +5,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
+	"github.com/observer/backend/query-service/internal/admin"
 	"github.com/observer/backend/query-service/internal/api/handlers"
 	"github.com/observer/backend/query-service/internal/auth"
 	"github.com/observer/backend/query-service/internal/authstore"
+	"github.com/observer/backend/query-service/internal/email"
 	"github.com/observer/backend/query-service/internal/query"
 	"github.com/observer/backend/query-service/internal/rbac"
 	sharedmiddleware "github.com/observer/backend/shared/middleware"
@@ -16,7 +18,7 @@ import (
 )
 
 // NewRouter creates and configures the HTTP router for the query service
-func NewRouter(executor *query.Executor, obs *observer.Client, authStore *authstore.Store) *chi.Mux {
+func NewRouter(executor *query.Executor, obs *observer.Client, authStore *authstore.Store, adminStore *admin.Store, emailService *email.EmailService) *chi.Mux {
 	r := chi.NewRouter()
 
 	// Global middleware
@@ -47,18 +49,60 @@ func NewRouter(executor *query.Executor, obs *observer.Client, authStore *authst
 
 	// Auth routes (public - no auth middleware)
 	r.Route("/api/v1/auth", func(r chi.Router) {
-		authHandler := NewAuthHandler(authStore)
+		authHandler := NewAuthHandler(authStore, adminStore)
 		r.Post("/register", authHandler.Register)
 		r.Post("/login", authHandler.Login)
 	})
 
-	// Admin routes (requires authentication + manage_users permission)
+	// Profile routes (requires authentication)
+	r.Route("/api/v1/profile", func(r chi.Router) {
+		r.Use(auth.Middleware)
+		profileHandler := NewProfileHandler(authStore, adminStore)
+		r.Get("/", profileHandler.GetProfile)
+		r.Put("/password", profileHandler.UpdatePassword)
+	})
+
+	// PLATFORM ADMIN ROUTES - For managing ALL organizations
+	r.Route("/api/v1/admin/platform", func(r chi.Router) {
+		r.Use(auth.Middleware)
+		r.Use(admin.RequireAdminAccess(adminStore))
+
+		// Organization Management
+		r.Route("/organizations", func(r chi.Router) {
+			orgHandler := NewAdminOrganizationHandler(adminStore)
+			r.Get("/", orgHandler.ListOrganizations)
+			r.Post("/", orgHandler.CreateOrganization)
+			r.Get("/{id}", orgHandler.GetOrganization)
+			r.Put("/{id}", orgHandler.UpdateOrganization)
+			r.Put("/{id}/status", orgHandler.UpdateOrganizationStatus)
+			r.Get("/{id}/resources", orgHandler.GetOrganizationResources)
+			r.Get("/{id}/features", orgHandler.GetOrganizationFeatures)
+			r.Post("/{id}/features", orgHandler.ToggleOrganizationFeature)
+			r.Delete("/{id}", orgHandler.DeleteOrganization)
+		})
+
+		// User Management (Across All Orgs)
+		r.Route("/users", func(r chi.Router) {
+			userHandler := NewAdminUserHandler(adminStore, authStore)
+			r.Get("/", userHandler.ListAllUsers)
+			r.Post("/", userHandler.CreateUser)
+			r.Put("/{id}/roles", userHandler.UpdateUserRoles)
+			r.Put("/{id}/password", userHandler.ResetUserPassword)
+			r.Put("/{id}/status", userHandler.ToggleUserStatus)
+			r.Post("/{id}/make-admin", userHandler.MakeUserAdmin)
+			r.Delete("/{id}/remove-admin", userHandler.RemoveUserAdmin)
+			r.Delete("/{id}", userHandler.DeleteUser)
+		})
+	})
+
+	// ORGANIZATION ADMIN ROUTES - For managing own organization
 	r.Route("/api/v1/admin", func(r chi.Router) {
 		r.Use(auth.Middleware)
 		r.Use(rbac.RequirePermission("manage_users"))
 
 		adminHandler := NewAdminHandler(authStore)
 		r.Get("/organization", adminHandler.GetOrganization)
+		r.Put("/organization", adminHandler.UpdateOrganization)
 		r.Get("/users", adminHandler.ListUsers)
 		r.Post("/users", adminHandler.CreateUser)
 		r.Delete("/users/{id}", adminHandler.DeleteUser)
@@ -84,7 +128,7 @@ func NewRouter(executor *query.Executor, obs *observer.Client, authStore *authst
 		r.Use(auth.Middleware)
 		r.Use(rbac.RequirePermission("manage_users"))
 
-		userHandler := NewUserHandler(authStore)
+		userHandler := NewUserHandler(authStore, emailService)
 		r.Get("/", userHandler.ListUsers)
 		r.Post("/invite", userHandler.InviteUser)
 		r.Get("/{id}", userHandler.GetUser)
