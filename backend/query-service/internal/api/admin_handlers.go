@@ -239,3 +239,31 @@ func (h *AdminHandler) UpdateOrganization(w http.ResponseWriter, r *http.Request
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(updatedOrg)
 }
+
+// RegenerateAPIKey generates a new API key for the organization
+func (h *AdminHandler) RegenerateAPIKey(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.GetUserFromContext(r.Context())
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	// Generate new key
+	newKey, err := auth.GenerateAPIKey()
+	if err != nil {
+		log.Error().Err(err).Msg("Failed to generate API key")
+		http.Error(w, "Failed to generate API key", http.StatusInternalServerError)
+		return
+	}
+
+	// Update in DB
+	if err := h.store.UpdateAPIKey(claims.OrganizationID, newKey); err != nil {
+		log.Error().Err(err).Msg("Failed to update API key")
+		http.Error(w, "Failed to update API key", http.StatusInternalServerError)
+		return
+	}
+
+	// Return new key
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"api_key": newKey})
+}

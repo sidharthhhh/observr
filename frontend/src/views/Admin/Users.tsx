@@ -5,7 +5,7 @@ import { toast } from 'react-hot-toast';
 import type { Organization } from '../../stores/adminStore';
 
 export const Users: React.FC = () => {
-    const { users, organizations, loading, fetchAllUsers, fetchOrganizations, createUser, deleteUser } = useAdminStore();
+    const { users, organizations, loading, fetchAllUsers, fetchOrganizations, createUser, deleteUser, makeOrgAdmin, removeOrgAdmin } = useAdminStore();
     const { roles } = useSettingsStore();
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [filterOrg, setFilterOrg] = useState<number | null>(null);
@@ -115,6 +115,35 @@ export const Users: React.FC = () => {
                                 <td>{new Date(user.created_at).toLocaleDateString()}</td>
                                 <td>
                                     <div className="actions">
+                                        {!user.roles?.some(r => r.name === 'admin' || r.name === 'super_admin') ? (
+                                            <button
+                                                onClick={() => {
+                                                    if (window.confirm(`Promote ${user.full_name} to Organization Admin?`)) {
+                                                        makeOrgAdmin(user.id)
+                                                            .then(() => toast.success('User promoted to Org Admin'))
+                                                            .catch(() => toast.error('Failed to promote user'));
+                                                    }
+                                                }}
+                                                className="action-btn promote"
+                                                title="Make Org Admin"
+                                            >
+                                                👑 Admin
+                                            </button>
+                                        ) : (
+                                            <button
+                                                onClick={() => {
+                                                    if (window.confirm(`Remove admin privileges from ${user.full_name}?`)) {
+                                                        removeOrgAdmin(user.id)
+                                                            .then(() => toast.success('User demoted from Org Admin'))
+                                                            .catch(() => toast.error('Failed to demote user'));
+                                                    }
+                                                }}
+                                                className="action-btn demote"
+                                                title="Remove Org Admin"
+                                            >
+                                                ⬇️ Demote
+                                            </button>
+                                        )}
                                         <button
                                             onClick={() => {
                                                 if (window.confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
@@ -350,6 +379,24 @@ export const Users: React.FC = () => {
                     font-weight: 500;
                     cursor: pointer;
                     transition: all 0.2s;
+                }
+
+                .action-btn.promote {
+                    background: rgba(245, 158, 11, 0.2);
+                    color: #f59e0b;
+                }
+
+                .action-btn.promote:hover {
+                    background: rgba(245, 158, 11, 0.3);
+                }
+
+                .action-btn.demote {
+                    background: rgba(107, 114, 128, 0.2);
+                    color: #9ca3af;
+                }
+
+                .action-btn.demote:hover {
+                    background: rgba(107, 114, 128, 0.3);
                 }
 
                 .action-btn.delete {

@@ -5,7 +5,7 @@ const { ObserverClient, observerMiddleware } = require('./local-sdk');
 // This client will collect metrics and send them to the Ingestion Service
 const observer = new ObserverClient({
     ingestUrl: 'http://localhost:8080', // URL of the Ingestion Service
-    apiKey: 'obs_POU8e8PpR3F0jByziVnbC5rURyoW5adzdJEIh-G74u8', // Default dev key
+    apiKey: 'obs_lgJkPItimDJR6G4m82LZMfRa6ouIkrA_FyWjUmDGpEs', // Default dev key
     serviceName: 'test-node-service',
     environment: 'development',
 });

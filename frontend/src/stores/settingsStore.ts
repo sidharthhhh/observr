@@ -62,6 +62,7 @@ interface SettingsState {
     updateRole: (id: number, name: string, description: string) => Promise<void>;
     deleteRole: (id: number) => Promise<void>;
     updateRolePermissions: (id: number, permissionIDs: number[]) => Promise<void>;
+    regenerateAPIKey: () => Promise<void>;
 }
 
 const API_BASE = '/api/v1';
@@ -115,6 +116,37 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
             const organization = await response.json();
             set({ organization, loading: false });
+        } catch (error) {
+            set({ error: (error as Error).message, loading: false });
+            throw error;
+        }
+    },
+
+    regenerateAPIKey: async () => {
+        set({ loading: true, error: null });
+        try {
+            const token = localStorage.getItem('auth-storage');
+            const authData = token ? JSON.parse(token) : null;
+
+            const response = await fetch(`${API_BASE}/admin/organization/api-key`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${authData?.state?.token}`,
+                },
+            });
+
+            if (!response.ok) throw new Error('Failed to regenerate API key');
+
+            const data = await response.json();
+
+            // Update local state with new key
+            const currentOrg = get().organization;
+            if (currentOrg) {
+                set({
+                    organization: { ...currentOrg, api_key: data.api_key },
+                    loading: false
+                });
+            }
         } catch (error) {
             set({ error: (error as Error).message, loading: false });
             throw error;

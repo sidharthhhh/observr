@@ -80,6 +80,8 @@ interface AdminState {
     updateUserRoles: (userId: number, roleIds: number[]) => Promise<void>;
     toggleUserStatus: (userId: number, isActive: boolean) => Promise<void>;
     makeUserAdmin: (userId: number, isSuperAdmin: boolean) => Promise<void>;
+    makeOrgAdmin: (userId: number) => Promise<void>;
+    removeOrgAdmin: (userId: number) => Promise<void>;
     removeUserAdmin: (userId: number) => Promise<void>;
     resetUserPassword: (userId: number, password: string) => Promise<void>;
     deleteUser: (id: number) => Promise<void>;
@@ -363,6 +365,44 @@ export const useAdminStore = create<AdminState>((set, get) => ({
             });
 
             if (!response.ok) throw new Error('Failed to make user admin');
+
+            await get().fetchAllUsers();
+        } catch (error: any) {
+            set({ error: error.message });
+            throw error;
+        }
+    },
+
+    makeOrgAdmin: async (userId) => {
+        try {
+            const token = useAuthStore.getState().token;
+            const response = await fetch(`${API_BASE}/users/${userId}/make-org-admin`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                },
+            });
+
+            if (!response.ok) throw new Error('Failed to make user org admin');
+
+            await get().fetchAllUsers();
+        } catch (error: any) {
+            set({ error: error.message });
+            throw error;
+        }
+    },
+
+    removeOrgAdmin: async (userId) => {
+        try {
+            const token = useAuthStore.getState().token;
+            const response = await fetch(`${API_BASE}/users/${userId}/remove-org-admin`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                },
+            });
+
+            if (!response.ok) throw new Error('Failed to remove org admin');
 
             await get().fetchAllUsers();
         } catch (error: any) {

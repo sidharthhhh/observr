@@ -3,7 +3,7 @@ import { useSettingsStore } from '../../stores/settingsStore';
 import { toast } from 'react-hot-toast';
 
 export const OrganizationTab: React.FC = () => {
-    const { organization, fetchOrganization, updateOrganization, loading } = useSettingsStore();
+    const { organization, fetchOrganization, updateOrganization, regenerateAPIKey, loading } = useSettingsStore();
 
     const [formData, setFormData] = useState({
         name: '',
@@ -109,6 +109,24 @@ export const OrganizationTab: React.FC = () => {
                                             className="copy-btn"
                                         >
                                             Copy
+                                        </button>
+                                    )}
+                                    {organization?.api_key && (
+                                        <button
+                                            type="button"
+                                            onClick={async () => {
+                                                if (window.confirm('Are you sure? This will invalidate the existing API key immediately.')) {
+                                                    try {
+                                                        await regenerateAPIKey();
+                                                        toast.success('API Key regenerated');
+                                                    } catch (error) {
+                                                        toast.error('Failed to regenerate key');
+                                                    }
+                                                }
+                                            }}
+                                            className="regenerate-btn"
+                                        >
+                                            Regenerate
                                         </button>
                                     )}
                                 </div>
@@ -393,6 +411,21 @@ export const OrganizationTab: React.FC = () => {
 
                 .copy-btn:hover {
                     background: #4b5563;
+                }
+
+                .regenerate-btn {
+                    background: #ef4444;
+                    color: white;
+                    border: none;
+                    padding: 4px 12px;
+                    border-radius: 4px;
+                    font-size: 12px;
+                    cursor: pointer;
+                    transition: background 0.2s;
+                }
+
+                .regenerate-btn:hover {
+                    background: #dc2626;
                 }
             `}</style>
         </div>

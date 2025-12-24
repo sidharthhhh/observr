@@ -48,6 +48,28 @@ func (s *Store) CreateOrganization(org *models.Organization) error {
 		Scan(&org.ID, &org.CreatedAt, &org.UpdatedAt)
 }
 
+// UpdateAPIKey updates the API key for an organization
+func (s *Store) UpdateAPIKey(orgID int, apiKey string) error {
+	query := `
+		UPDATE organizations
+		SET api_key = $1, updated_at = CURRENT_TIMESTAMP
+		WHERE id = $2
+	`
+	result, err := s.db.Exec(query, apiKey, orgID)
+	if err != nil {
+		return err
+	}
+
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rows == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
 // UpdateOrganization updates organization details
 func (s *Store) UpdateOrganization(org *models.Organization) error {
 	query := `
@@ -156,6 +178,17 @@ func (s *Store) GetUserRoles(userID int) ([]models.Role, error) {
 		if err := rows.Scan(&role.ID, &role.Name, &role.Description, &role.IsSystem); err != nil {
 			return nil, err
 		}
+
+		// Populate permissions for this role
+		permissions, err := s.GetRolePermissions(role.ID)
+		if err != nil {
+			// Log error but don't fail entire request?
+			// Better to fail safely or return empty permissions
+			fmt.Printf("Failed to get permissions for role %d: %v\n", role.ID, err)
+			permissions = []models.Permission{}
+		}
+		role.Permissions = permissions
+
 		roles = append(roles, role)
 	}
 	return roles, nil

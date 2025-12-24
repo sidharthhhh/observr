@@ -90,6 +90,8 @@ func NewRouter(executor *query.Executor, obs *observer.Client, authStore *authst
 			r.Put("/{id}/password", userHandler.ResetUserPassword)
 			r.Put("/{id}/status", userHandler.ToggleUserStatus)
 			r.Post("/{id}/make-admin", userHandler.MakeUserAdmin)
+			r.Post("/{id}/make-org-admin", userHandler.MakeOrgAdmin)
+			r.Post("/{id}/remove-org-admin", userHandler.RemoveOrgAdmin)
 			r.Delete("/{id}/remove-admin", userHandler.RemoveUserAdmin)
 			r.Delete("/{id}", userHandler.DeleteUser)
 		})
@@ -106,6 +108,7 @@ func NewRouter(executor *query.Executor, obs *observer.Client, authStore *authst
 		r.Get("/users", adminHandler.ListUsers)
 		r.Post("/users", adminHandler.CreateUser)
 		r.Delete("/users/{id}", adminHandler.DeleteUser)
+		r.Post("/organization/api-key", adminHandler.RegenerateAPIKey)
 	})
 
 	// Role management routes (requires authentication + manage_users permission)

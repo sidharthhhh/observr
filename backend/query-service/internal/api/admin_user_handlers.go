@@ -300,3 +300,98 @@ func (h *AdminUserHandler) ResetUserPassword(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(map[string]string{"status": "password_reset"})
 }
+
+// MakeOrgAdmin makes a user an admin of their organization
+func (h *AdminUserHandler) MakeOrgAdmin(w http.ResponseWriter, r *http.Request) {
+	userIDStr := chi.URLParam(r, "id")
+	userID, err := strconv.Atoi(userIDStr)
+	if err != nil {
+		http.Error(w, "Invalid user ID", http.StatusBadRequest)
+		return
+	}
+
+	// Get user to find their organization
+	_, err = h.authStore.GetUserByID(userID)
+	if err != nil {
+		http.Error(w, "User not found", http.StatusNotFound)
+		return
+	}
+
+	// Get 'admin' role
+	adminRole, err := h.authStore.GetRoleByName("admin")
+	if err != nil {
+		log.Error().Err(err).Msg("Failed to find admin role")
+		http.Error(w, "Admin role not defined", http.StatusInternalServerError)
+		return
+	}
+
+	// Check if already has role
+	hasRole := false
+	userRoles, err := h.authStore.GetUserRoles(userID)
+	if err == nil {
+		for _, r := range userRoles {
+			if r.ID == adminRole.ID {
+				hasRole = true
+				break
+			}
+		}
+	}
+
+	if !hasRole {
+		// Assign admin role. Claims.UserID is passed as 'assigned_by'
+		claims, ok := auth.GetUserFromContext(r.Context())
+		assignedBy := 0
+		if ok {
+			assignedBy = claims.UserID
+		}
+
+		// We use AssignRoleToUser which is a direct assignment
+		if err := h.authStore.AssignRoleToUser(userID, adminRole.ID); err != nil {
+			log.Error().Err(err).Msg("Failed to assign admin role")
+			http.Error(w, "Failed to assign admin role", http.StatusInternalServerError)
+			return
+		}
+
+		// Log the action (optional but good for audit)
+		log.Info().Int("user_id", userID).Int("assigned_by", assignedBy).Msg("User promoted to Org Admin")
+	}
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]string{"status": "org_admin_granted"})
+}
+
+// RemoveOrgAdmin removes admin privileges from a user
+func (h *AdminUserHandler) RemoveOrgAdmin(w http.ResponseWriter, r *http.Request) {
+	userIDStr := chi.URLParam(r, "id")
+	userID, err := strconv.Atoi(userIDStr)
+	if err != nil {
+		http.Error(w, "Invalid user ID", http.StatusBadRequest)
+		return
+	}
+
+	// Get 'admin' role
+	adminRole, err := h.authStore.GetRoleByName("admin")
+	if err != nil {
+		log.Error().Err(err).Msg("Failed to find admin role")
+		http.Error(w, "Admin role not defined", http.StatusInternalServerError)
+		return
+	}
+
+	// Remove role
+	if err := h.authStore.RemoveRoleFromUser(userID, adminRole.ID); err != nil {
+		log.Error().Err(err).Msg("Failed to remove admin role")
+		http.Error(w, "Failed to remove admin role", http.StatusInternalServerError)
+		return
+	}
+
+	// Log action
+	claims, ok := auth.GetUserFromContext(r.Context())
+	removedBy := 0
+	if ok {
+		removedBy = claims.UserID
+	}
+	log.Info().Int("user_id", userID).Int("removed_by", removedBy).Msg("User demoted from Org Admin")
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]string{"status": "org_admin_removed"})
+}

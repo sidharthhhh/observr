@@ -19,7 +19,7 @@ export const Settings: React.FC = () => {
                 </div>
 
                 <div className="settings-tabs">
-                    {user?.is_platform_admin && (
+                    {(user?.is_platform_admin || canManageUsers) && (
                         <button
                             className={`tab-button ${activeTab === 'organization' ? 'active' : ''}`}
                             onClick={() => setActiveTab('organization')}
@@ -46,7 +46,7 @@ export const Settings: React.FC = () => {
                 </div>
 
                 <div className="settings-content">
-                    {activeTab === 'organization' && user?.is_platform_admin && <OrganizationTab />}
+                    {activeTab === 'organization' && (user?.is_platform_admin || canManageUsers) && <OrganizationTab />}
                     {activeTab === 'users' && canManageUsers && <UsersTab />}
                     {activeTab === 'profile' && <ProfileTab />}
                 </div>
