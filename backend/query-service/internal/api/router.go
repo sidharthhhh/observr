@@ -78,7 +78,7 @@ func NewRouter(executor *query.Executor, obs *observer.Client, authStore *authst
 			r.Get("/{id}/resources", orgHandler.GetOrganizationResources)
 			r.Get("/{id}/features", orgHandler.GetOrganizationFeatures)
 			r.Post("/{id}/features", orgHandler.ToggleOrganizationFeature)
-			r.Delete("/{id}", orgHandler.DeleteOrganization)
+			r.With(admin.RequireSuperAdminAccess(adminStore)).Delete("/{id}", orgHandler.DeleteOrganization)
 		})
 
 		// User Management (Across All Orgs)
@@ -93,7 +93,7 @@ func NewRouter(executor *query.Executor, obs *observer.Client, authStore *authst
 			r.Post("/{id}/make-org-admin", userHandler.MakeOrgAdmin)
 			r.Post("/{id}/remove-org-admin", userHandler.RemoveOrgAdmin)
 			r.Delete("/{id}/remove-admin", userHandler.RemoveUserAdmin)
-			r.Delete("/{id}", userHandler.DeleteUser)
+			r.With(admin.RequireSuperAdminAccess(adminStore)).Delete("/{id}", userHandler.DeleteUser)
 		})
 	})
 

@@ -1,6 +1,6 @@
-# Deployment Guide: Local Production
+# Deployment Guide: Local & Server Production
 
-This guide explains how to deploy the Observr stack on a local machine to act as a permanent monitoring server for other local development projects.
+This guide explains how to deploy the Observr stack.
 
 ## Prerequisites
 *   Docker & Docker Compose installed.
@@ -18,9 +18,11 @@ cd observr
 ```
 
 ### 2. Configure Environment
-For local production, the default configuration in `docker-compose.yml` is sufficient, but ensure:
-*   **Persistence**: The `volumes` section ensures that ClickHouse and Redis data persist across restarts.
-*   **Restart Policy**: Services are set to `restart: unless-stopped`, meaning they will auto-start if you reboot Docker or your machine.
+For local production, the default configuration in `docker-compose.yml` is sufficient.
+
+For **Server Deployment**, ensure you update the environment variables (especially specific passwords and secrets) in `docker-compose.yml` or use a `.env` file.
+
+**Important:** Update the `JWT_SECRET` in `query-service` environment variables for production.
 
 ### 3. Start the Stack
 Run the following command to start all services in the background:
@@ -29,45 +31,51 @@ Run the following command to start all services in the background:
 docker-compose up -d
 ```
 
-Verify that all containers are running and healthy:
+### 4. Database Setup
+The standard `docker-compose` setup automatically initializes the databases using the scripts in `backend/migrations`.
+
+**If you are deploying manually (without Docker Compose) or need to reset/re-init databases:**
+You can use the provided helper script:
 
 ```bash
-docker-compose ps
+# Ensure you have psql and clickhouse-client installed
+./scripts/setup_databases.sh
 ```
 
-You should see `healthy` status for core services (ingestion, clickhouse, redis).
+### 5. Super Admin Access
+A default Super Admin user is created automatically:
+*   **Email**: `admin@gmail.com`
+*   **Password**: `admin@123`
+*   **Role**: Super Admin (Full Access)
 
-### 4. Accessing the Platform
+**Security Note**: Change this password immediately after first login via the Settings page.
+
+### 6. Accessing the Platform
 *   **Dashboard**: [http://localhost:3000](http://localhost:3000)
 *   **Ingestion Endpoint**: [http://localhost:8080](http://localhost:8080)
 
-### 5. Integrating External Projects
-To monitor *other* projects running on your local machine, you need to point their SDKs to this instance.
+### 7. Integrating External Projects
+To monitor *other* projects, point their SDKs to this instance.
 
 #### Node.js Projects
 Install the SDK:
 ```bash
-npm install observer-nodejs-sdk
+npm install @sidharthhhh/nodejs-sdk
 ```
 
 Configure the client:
 ```typescript
-import { ObserverClient } from 'observer-nodejs-sdk';
+import { ObserverClient } from '@sidharthhhh/nodejs-sdk';
 
 const observer = new ObserverClient({
   serviceName: 'my-other-project',
-  environment: 'local',
-  apiKey: 'dev_api_key_insecure_change_in_production', // Default key
-  ingestionUrl: 'http://localhost:8080/api/v1/metrics' // Point to local Observr
+  environment: 'production',
+  apiKey: 'YOUR_ORG_API_KEY', // Get this from Admin > Settings
+  ingestUrl: 'http://localhost:8080' // Or your server IP
 });
 ```
 
-**Note**: If your other project is *also* running in Docker, `localhost` might not work. Use `host.docker.internal` (Mac/Windows) or the host's IP address:
-```typescript
-ingestionUrl: 'http://host.docker.internal:8080/api/v1/metrics'
-```
-
-### 6. Maintenance
+### 8. Maintenance
 To stop the stack:
 ```bash
 docker-compose down
@@ -76,5 +84,6 @@ docker-compose down
 To update the code and redeploy:
 ```bash
 git pull
+# Rebuild services to apply code changes
 docker-compose up -d --build
 ```

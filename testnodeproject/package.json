@@ -12,6 +12,7 @@
   "type": "commonjs",
   "dependencies": {
     "@observer/nodejs-sdk": "file:../agents/nodejs-sdk/observer-nodejs-sdk-1.0.0.tgz",
+    "@sidharthhhh/nodejs-sdk": "^1.0.1",
     "express": "^4.22.1"
   }
 }

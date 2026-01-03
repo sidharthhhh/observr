@@ -1,17 +1,17 @@
 const express = require('express');
-const { ObserverClient, observerMiddleware } = require('./local-sdk');
+const { ObserverClient, observerMiddleware } = require('@sidharthhhh/nodejs-sdk');
 
 // Initialize the Observr SDK
 // This client will collect metrics and send them to the Ingestion Service
 const observer = new ObserverClient({
     ingestUrl: 'http://localhost:8080', // URL of the Ingestion Service
-    apiKey: 'obs_lgJkPItimDJR6G4m82LZMfRa6ouIkrA_FyWjUmDGpEs', // Default dev key
+    apiKey: 'obs_IrtENSC2lZ1sui57FUZm7gMvdQktT8aP9rM2v4RZ8d8',
     serviceName: 'test-node-service',
-    environment: 'development',
+    environment: 'production',
 });
 
 const app = express();
-const PORT = 3001; // Using 3001 to avoid conflict if something is on 3000
+const PORT = 3001; // Using 3001
 
 // Add the Observer middleware
 // This will automatically track:
