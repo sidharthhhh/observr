@@ -16,7 +16,7 @@ func main() {
 	// Note: Ingestion URL is http://localhost:8080 because we are running outside Docker
 	config := observer.DefaultConfig(
 		"http://localhost:8080",
-		"pk_test_admin_12345",
+		"obs_BOb-LW8j-CZTg_bNDyWD9d-Vzt197GcspoYT714sdjU",
 		"test-go-service",
 		"development",
 	)
