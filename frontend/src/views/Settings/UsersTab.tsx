@@ -70,50 +70,54 @@ export const UsersTab: React.FC = () => {
     };
 
     return (
-        <div className="users-tab">
-            <div className="tab-header">
-                <h2>Users</h2>
-                <button className="btn-primary" onClick={() => setShowInviteModal(true)}>
+        <div className="py-5">
+            <div className="flex justify-between items-center mb-6">
+                <h2 className="m-0 text-xl font-semibold text-gray-900 dark:text-white">Users</h2>
+                <button
+                    className="bg-primary hover:bg-blue-600 text-white px-5 py-2.5 rounded-md font-medium cursor-pointer border-0 transition-colors"
+                    onClick={() => setShowInviteModal(true)}
+                >
                     Invite User
                 </button>
             </div>
 
             {loading ? (
-                <div className="loading">Loading users...</div>
+                <div className="p-10 text-center text-gray-500 dark:text-[#ccc]">Loading users...</div>
             ) : (
-                <div className="users-table">
-                    <table>
+                <div className="bg-white dark:bg-[#1a1a2e] border border-gray-200 dark:border-transparent rounded-lg overflow-hidden shadow-sm dark:shadow-none">
+                    <table className="w-full border-collapse">
                         <thead>
                             <tr>
-                                <th>Name</th>
-                                <th>Email</th>
-                                <th>Roles</th>
-                                <th>Status</th>
-                                <th>Actions</th>
+                                <th className="bg-gray-50 dark:bg-[#16213e] p-3 text-left font-semibold text-gray-700 dark:text-white border-b border-gray-200 dark:border-none">Name</th>
+                                <th className="bg-gray-50 dark:bg-[#16213e] p-3 text-left font-semibold text-gray-700 dark:text-white border-b border-gray-200 dark:border-none">Email</th>
+                                <th className="bg-gray-50 dark:bg-[#16213e] p-3 text-left font-semibold text-gray-700 dark:text-white border-b border-gray-200 dark:border-none">Roles</th>
+                                <th className="bg-gray-50 dark:bg-[#16213e] p-3 text-left font-semibold text-gray-700 dark:text-white border-b border-gray-200 dark:border-none">Status</th>
+                                <th className="bg-gray-50 dark:bg-[#16213e] p-3 text-left font-semibold text-gray-700 dark:text-white border-b border-gray-200 dark:border-none">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
                             {users.map((user) => (
-                                <tr key={user.id}>
-                                    <td>{user.full_name || '-'}</td>
-                                    <td>{user.email}</td>
-                                    <td>
-                                        <div className="roles-badges">
+                                <tr key={user.id} className="border-t border-gray-100 dark:border-[#2a2a3e]">
+                                    <td className="p-3 text-gray-700 dark:text-[#ccc]">{user.full_name || '-'}</td>
+                                    <td className="p-3 text-gray-700 dark:text-[#ccc]">{user.email}</td>
+                                    <td className="p-3 text-gray-700 dark:text-[#ccc]">
+                                        <div className="flex gap-1.5 flex-wrap">
                                             {user.roles?.map((role) => (
-                                                <span key={role.id} className="badge">
+                                                <span key={role.id} className="bg-gray-200 dark:bg-[#4a5568] px-2 py-0.5 rounded-full text-xs font-medium text-gray-700 dark:text-white">
                                                     {role.name}
                                                 </span>
                                             )) || '-'}
                                         </div>
                                     </td>
-                                    <td>
-                                        <span className={`status ${user.is_active ? 'active' : 'inactive'}`}>
+                                    <td className="p-3 text-gray-700 dark:text-[#ccc]">
+                                        <span className={`px-3 py-1 rounded-full text-xs font-medium text-white
+                                            ${user.is_active ? 'bg-emerald-500' : 'bg-red-500'}`}>
                                             {user.is_active ? 'Active' : 'Inactive'}
                                         </span>
                                     </td>
-                                    <td>
+                                    <td className="p-3 text-gray-700 dark:text-[#ccc]">
                                         <button
-                                            className="btn-small"
+                                            className="bg-gray-200 dark:bg-[#374151] hover:bg-gray-300 dark:hover:bg-[#4b5563] text-gray-700 dark:text-white px-3 py-1.5 rounded border-0 cursor-pointer mr-1.5 text-xs transition-colors"
                                             onClick={() => {
                                                 setSelectedUser(user);
                                                 setShowEditRolesModal(true);
@@ -122,7 +126,7 @@ export const UsersTab: React.FC = () => {
                                             Edit Roles
                                         </button>
                                         <button
-                                            className="btn-small"
+                                            className="bg-gray-200 dark:bg-[#374151] hover:bg-gray-300 dark:hover:bg-[#4b5563] text-gray-700 dark:text-white px-3 py-1.5 rounded border-0 cursor-pointer text-xs transition-colors"
                                             onClick={() => handleToggleActive(user)}
                                         >
                                             {user.is_active ? 'Deactivate' : 'Activate'}
@@ -137,34 +141,53 @@ export const UsersTab: React.FC = () => {
 
             {/* Invite User Modal */}
             {showInviteModal && (
-                <div className="modal-overlay" onClick={() => setShowInviteModal(false)}>
-                    <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-                        <h3>Invite User</h3>
+                <div className="fixed inset-0 bg-black/75 flex items-center justify-center z-[1000] p-4" onClick={() => setShowInviteModal(false)}>
+                    <div className="bg-white dark:bg-[#1a1a2e] p-8 rounded-xl w-full max-w-[500px] shadow-lg" onClick={(e) => e.stopPropagation()}>
+                        <h3 className="mt-0 mb-5 text-xl font-semibold text-gray-900 dark:text-white">Invite User</h3>
                         <form onSubmit={handleInviteUser}>
-                            <div className="form-group">
-                                <label>Email</label>
-                                <input type="email" name="email" required />
+                            <div className="mb-5">
+                                <label className="block mb-2 text-gray-700 dark:text-[#ccc] font-medium text-sm">Email</label>
+                                <input
+                                    type="email"
+                                    name="email"
+                                    required
+                                    className="w-full p-2.5 bg-gray-50 dark:bg-[#16213e] border border-gray-300 dark:border-[#2a2a3e] rounded-md text-gray-900 dark:text-white focus:border-primary focus:outline-none transition-colors"
+                                />
                             </div>
-                            <div className="form-group">
-                                <label>Full Name</label>
-                                <input type="text" name="fullName" required />
+                            <div className="mb-5">
+                                <label className="block mb-2 text-gray-700 dark:text-[#ccc] font-medium text-sm">Full Name</label>
+                                <input
+                                    type="text"
+                                    name="fullName"
+                                    required
+                                    className="w-full p-2.5 bg-gray-50 dark:bg-[#16213e] border border-gray-300 dark:border-[#2a2a3e] rounded-md text-gray-900 dark:text-white focus:border-primary focus:outline-none transition-colors"
+                                />
                             </div>
-                            <div className="form-group">
-                                <label>Roles</label>
-                                <div className="checkbox-group">
+                            <div className="mb-5">
+                                <label className="block mb-2 text-gray-700 dark:text-[#ccc] font-medium text-sm">Roles</label>
+                                <div className="flex flex-col gap-2.5">
                                     {roles.map((role) => (
-                                        <label key={role.id} className="checkbox-label">
-                                            <input type="checkbox" name="roles" value={role.id} />
+                                        <label key={role.id} className="flex items-center gap-2.5 text-gray-700 dark:text-[#ccc] cursor-pointer text-sm">
+                                            <input
+                                                type="checkbox"
+                                                name="roles"
+                                                value={role.id}
+                                                className="w-4 h-4 cursor-pointer accent-primary"
+                                            />
                                             {role.name}
                                         </label>
                                     ))}
                                 </div>
                             </div>
-                            <div className="modal-actions">
-                                <button type="button" onClick={() => setShowInviteModal(false)}>
+                            <div className="flex justify-end gap-2.5 mt-5">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowInviteModal(false)}
+                                    className="px-5 py-2.5 bg-gray-200 dark:bg-[#374151] hover:bg-gray-300 dark:hover:bg-[#4b5563] text-gray-800 dark:text-white border-0 rounded-md cursor-pointer font-medium transition-colors"
+                                >
                                     Cancel
                                 </button>
-                                <button type="submit" className="btn-primary">
+                                <button type="submit" className="px-5 py-2.5 bg-primary hover:bg-blue-600 text-white border-0 rounded-md cursor-pointer font-medium transition-colors">
                                     Invite
                                 </button>
                             </div>
@@ -175,16 +198,18 @@ export const UsersTab: React.FC = () => {
 
             {/* Success Modal */}
             {tempPassword && (
-                <div className="modal-overlay">
-                    <div className="modal-content success-modal" onClick={(e) => e.stopPropagation()}>
-                        <div className="success-icon">✉️</div>
-                        <h3>Invitation Sent</h3>
-                        <p>An invitation email has been sent to <strong>{justInvitedEmail}</strong>.</p>
-                        <p className="info-text">They will receive instructions to set their password.</p>
+                <div className="fixed inset-0 bg-black/75 flex items-center justify-center z-[1000] p-4 text-center">
+                    <div className="bg-white dark:bg-[#1a1a2e] p-8 rounded-xl w-full max-w-[500px] shadow-lg" onClick={(e) => e.stopPropagation()}>
+                        <div className="w-16 h-16 bg-emerald-500 text-white rounded-full flex items-center justify-center text-3xl mx-auto mb-5">
+                            ✉️
+                        </div>
+                        <h3 className="mt-0 mb-4 text-xl font-semibold text-gray-900 dark:text-white">Invitation Sent</h3>
+                        <p className="text-gray-600 dark:text-gray-300 mb-2">An invitation email has been sent to <strong className="text-gray-900 dark:text-white">{justInvitedEmail}</strong>.</p>
+                        <p className="text-gray-500 dark:text-gray-400 text-sm mb-6">They will receive instructions to set their password.</p>
 
-                        <div className="modal-actions center">
+                        <div className="flex justify-center">
                             <button
-                                className="btn-primary"
+                                className="px-5 py-2.5 bg-primary hover:bg-blue-600 text-white border-0 rounded-md cursor-pointer font-medium transition-colors"
                                 onClick={() => {
                                     setTempPassword(null);
                                     setJustInvitedEmail(null);
@@ -199,9 +224,9 @@ export const UsersTab: React.FC = () => {
 
             {/* Edit Roles Modal */}
             {showEditRolesModal && selectedUser && (
-                <div className="modal-overlay" onClick={() => setShowEditRolesModal(false)}>
-                    <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-                        <h3>Edit Roles for {selectedUser.email}</h3>
+                <div className="fixed inset-0 bg-black/75 flex items-center justify-center z-[1000] p-4" onClick={() => setShowEditRolesModal(false)}>
+                    <div className="bg-white dark:bg-[#1a1a2e] p-8 rounded-xl w-full max-w-[500px] shadow-lg" onClick={(e) => e.stopPropagation()}>
+                        <h3 className="mt-0 mb-5 text-xl font-semibold text-gray-900 dark:text-white">Edit Roles for {selectedUser.email}</h3>
                         <form
                             onSubmit={(e) => {
                                 e.preventDefault();
@@ -210,26 +235,31 @@ export const UsersTab: React.FC = () => {
                                 handleUpdateUserRoles(selectedUser.id, roleIds);
                             }}
                         >
-                            <div className="form-group">
-                                <div className="checkbox-group">
+                            <div className="mb-5">
+                                <div className="flex flex-col gap-2.5">
                                     {roles.map((role) => (
-                                        <label key={role.id} className="checkbox-label">
+                                        <label key={role.id} className="flex items-center gap-2.5 text-gray-700 dark:text-[#ccc] cursor-pointer text-sm">
                                             <input
                                                 type="checkbox"
                                                 name="roles"
                                                 value={role.id}
                                                 defaultChecked={selectedUser.roles?.some((r) => r.id === role.id)}
+                                                className="w-4 h-4 cursor-pointer accent-primary"
                                             />
                                             {role.name}
                                         </label>
                                     ))}
                                 </div>
                             </div>
-                            <div className="modal-actions">
-                                <button type="button" onClick={() => setShowEditRolesModal(false)}>
+                            <div className="flex justify-end gap-2.5 mt-5">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowEditRolesModal(false)}
+                                    className="px-5 py-2.5 bg-gray-200 dark:bg-[#374151] hover:bg-gray-300 dark:hover:bg-[#4b5563] text-gray-800 dark:text-white border-0 rounded-md cursor-pointer font-medium transition-colors"
+                                >
                                     Cancel
                                 </button>
-                                <button type="submit" className="btn-primary">
+                                <button type="submit" className="px-5 py-2.5 bg-primary hover:bg-blue-600 text-white border-0 rounded-md cursor-pointer font-medium transition-colors">
                                     Update
                                 </button>
                             </div>
@@ -237,262 +267,6 @@ export const UsersTab: React.FC = () => {
                     </div>
                 </div>
             )}
-
-            <style>{`
-                .users-tab {
-                    padding: 20px;
-                }
-
-                .tab-header {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    margin-bottom: 20px;
-                }
-
-                .users-table {
-                    background: #1a1a2e;
-                    border-radius: 8px;
-                    overflow: hidden;
-                }
-
-                table {
-                    width: 100%;
-                    border-collapse: collapse;
-                }
-
-                th {
-                    background: #16213e;
-                    padding: 12px;
-                    text-align: left;
-                    font-weight: 600;
-                    color: #fff;
-                }
-
-                td {
-                    padding: 12px;
-                    border-top: 1px solid #2a2a3e;
-                    color: #ccc;
-                }
-
-                .roles-badges {
-                    display: flex;
-                    gap: 5px;
-                    flex-wrap: wrap;
-                }
-
-                .badge {
-                    background: #4a5568;
-                    padding: 2px 8px;
-                    border-radius: 12px;
-                    font-size: 12px;
-                    color: #fff;
-                }
-
-                .status {
-                    padding: 4px 12px;
-                    border-radius: 12px;
-                    font-size: 12px;
-                    font-weight: 500;
-                }
-
-                .status.active {
-                    background: #10b981;
-                    color: #fff;
-                }
-
-                .status.inactive {
-                    background: #ef4444;
-                    color: #fff;
-                }
-
-                .btn-primary {
-                    background: #3b82f6;
-                    color: white;
-                    padding: 10px 20px;
-                    border: none;
-                    border-radius: 6px;
-                    cursor: pointer;
-                    font-weight: 500;
-                }
-
-                .btn-primary:hover {
-                    background: #2563eb;
-                }
-
-                .btn-small {
-                    background: #374151;
-                    color: white;
-                    padding: 6px 12px;
-                    border: none;
-                    border-radius: 4px;
-                    cursor: pointer;
-                    margin-right: 5px;
-                    font-size: 13px;
-                }
-
-                .btn-small:hover {
-                    background: #4b5563;
-                }
-
-                .modal-overlay {
-                    position: fixed;
-                    top: 0;
-                    left: 0;
-                    right: 0;
-                    bottom: 0;
-                    background: rgba(0, 0, 0, 0.75);
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    z-index: 1000;
-                }
-
-                .modal-content {
-                    background: #1a1a2e;
-                    padding: 30px;
-                    border-radius: 12px;
-                    min-width: 400px;
-                    max-width: 500px;
-                }
-
-                .modal-content h3 {
-                    margin-top: 0;
-                    margin-bottom: 20px;
-                    color: #fff;
-                }
-
-                .form-group {
-                    margin-bottom: 20px;
-                }
-
-                .form-group label {
-                    display: block;
-                    margin-bottom: 8px;
-                    color: #ccc;
-                    font-weight: 500;
-                }
-
-                .form-group input[type="text"],
-                .form-group input[type="email"] {
-                    width: 100%;
-                    padding: 10px;
-                    background: #16213e;
-                    border: 1px solid #2a2a3e;
-                    border-radius: 6px;
-                    color: #fff;
-                }
-
-                .checkbox-group {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 10px;
-                }
-
-                .checkbox-label {
-                    display: flex;
-                    align-items: center;
-                    gap: 10px;
-                    color: #ccc;
-                    cursor: pointer;
-                }
-
-                .checkbox-label input[type="checkbox"] {
-                    width: 18px;
-                    height: 18px;
-                    cursor: pointer;
-                }
-
-                .modal-actions {
-                    display: flex;
-                    justify-content: flex-end;
-                    gap: 10px;
-                    margin-top: 20px;
-                }
-
-                .modal-actions.center {
-                    justify-content: center;
-                }
-
-                .modal-actions button {
-                    padding: 10px 20px;
-                    border: none;
-                    border-radius: 6px;
-                    cursor: pointer;
-                    font-weight: 500;
-                }
-
-                .modal-actions button:not(.btn-primary) {
-                    background: #374151;
-                    color: white;
-                }
-
-                .modal-actions button:not(.btn-primary):hover {
-                    background: #4b5563;
-                }
-
-                .loading {
-                    padding: 40px;
-                    text-align: center;
-                    color: #ccc;
-                }
-
-                /* Success Modal Styles */
-                .success-modal {
-                    text-align: center;
-                }
-
-                .success-icon {
-                    width: 60px;
-                    height: 60px;
-                    background: #10b981;
-                    color: white;
-                    border-radius: 50%;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    font-size: 30px;
-                    margin: 0 auto 20px;
-                }
-
-                .warning-text {
-                    color: #fbbf24;
-                    font-size: 14px;
-                    margin: 10px 0;
-                }
-
-                .password-display {
-                    background: #0f0f1e;
-                    border: 1px solid #2a2a3e;
-                    border-radius: 8px;
-                    padding: 15px;
-                    margin: 20px 0;
-                    display: flex;
-                    align-items: center;
-                    justify-content: space-between;
-                }
-
-                .password-display code {
-                    font-family: monospace;
-                    font-size: 18px;
-                    color: #10b981;
-                    font-weight: bold;
-                }
-
-                .btn-copy {
-                    background: #374151;
-                    color: white;
-                    border: none;
-                    padding: 5px 10px;
-                    border-radius: 4px;
-                    cursor: pointer;
-                    font-size: 12px;
-                }
-
-                .btn-copy:hover {
-                    background: #4b5563;
-                }
-            `}</style>
         </div>
     );
 };

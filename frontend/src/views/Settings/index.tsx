@@ -12,16 +12,22 @@ export const Settings: React.FC = () => {
 
     return (
         <ErrorBoundary>
-            <div className="settings-container">
-                <div className="settings-header">
-                    <h1>Settings</h1>
-                    <p>View your organization information and manage your profile</p>
+            <div className="max-w-5xl mx-auto py-10 px-5">
+                <div className="mb-8">
+                    <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Settings</h1>
+                    <p className="text-gray-500 dark:text-gray-400 text-sm">
+                        View your organization information and manage your profile
+                    </p>
                 </div>
 
-                <div className="settings-tabs">
+                <div className="flex gap-2 border-b-2 border-gray-200 dark:border-[#2a2a3e] mb-8">
                     {(user?.is_platform_admin || canManageUsers) && (
                         <button
-                            className={`tab-button ${activeTab === 'organization' ? 'active' : ''}`}
+                            className={`px-6 py-3 bg-transparent border-0 font-medium text-sm cursor-pointer border-b-[3px] -mb-[2px] transition-all duration-200 
+                            ${activeTab === 'organization'
+                                    ? 'text-primary border-primary'
+                                    : 'text-gray-500 dark:text-gray-400 border-transparent hover:text-gray-900 dark:hover:text-white'
+                                }`}
                             onClick={() => setActiveTab('organization')}
                         >
                             Organization
@@ -30,7 +36,11 @@ export const Settings: React.FC = () => {
 
                     {canManageUsers && (
                         <button
-                            className={`tab-button ${activeTab === 'users' ? 'active' : ''}`}
+                            className={`px-6 py-3 bg-transparent border-0 font-medium text-sm cursor-pointer border-b-[3px] -mb-[2px] transition-all duration-200 
+                            ${activeTab === 'users'
+                                    ? 'text-primary border-primary'
+                                    : 'text-gray-500 dark:text-gray-400 border-transparent hover:text-gray-900 dark:hover:text-white'
+                                }`}
                             onClick={() => setActiveTab('users')}
                         >
                             Users
@@ -38,78 +48,22 @@ export const Settings: React.FC = () => {
                     )}
 
                     <button
-                        className={`tab-button ${activeTab === 'profile' ? 'active' : ''}`}
+                        className={`px-6 py-3 bg-transparent border-0 font-medium text-sm cursor-pointer border-b-[3px] -mb-[2px] transition-all duration-200 
+                        ${activeTab === 'profile'
+                                ? 'text-primary border-primary'
+                                : 'text-gray-500 dark:text-gray-400 border-transparent hover:text-gray-900 dark:hover:text-white'
+                            }`}
                         onClick={() => setActiveTab('profile')}
                     >
                         Profile
                     </button>
                 </div>
 
-                <div className="settings-content">
+                <div className="bg-white dark:bg-[#1a1a2e] border border-gray-200 dark:border-[#2a2a3e] rounded-xl p-8 shadow-sm dark:shadow-none">
                     {activeTab === 'organization' && (user?.is_platform_admin || canManageUsers) && <OrganizationTab />}
                     {activeTab === 'users' && canManageUsers && <UsersTab />}
                     {activeTab === 'profile' && <ProfileTab />}
                 </div>
-
-                <style>{`
-                    .settings-container {
-                        max-width: 1000px;
-                        margin: 0 auto;
-                        padding: 40px 20px;
-                    }
-
-                    .settings-header {
-                        margin-bottom: 32px;
-                    }
-
-                    .settings-header h1 {
-                        margin: 0 0 8px 0;
-                        font-size: 32px;
-                        font-weight: 700;
-                        color: #fff;
-                    }
-
-                    .settings-header p {
-                        margin: 0;
-                        color: #9ca3af;
-                        font-size: 15px;
-                    }
-
-                    .settings-tabs {
-                        display: flex;
-                        gap: 8px;
-                        border-bottom: 2px solid #2a2a3e;
-                        margin-bottom: 32px;
-                    }
-
-                    .tab-button {
-                        padding: 12px 24px;
-                        background: none;
-                        border: none;
-                        color: #9ca3af;
-                        font-weight: 500;
-                        cursor: pointer;
-                        border-bottom: 3px solid transparent;
-                        margin-bottom: -2px;
-                        transition: all 0.2s;
-                    }
-
-                    .tab-button:hover {
-                        color: #fff;
-                    }
-
-                    .tab-button.active {
-                        color: #667eea;
-                        border-bottom-color: #667eea;
-                    }
-
-                    .settings-content {
-                        background: #1a1a2e;
-                        border: 1px solid #2a2a3e;
-                        border-radius: 16px;
-                        padding: 32px;
-                    }
-                `}</style>
             </div>
         </ErrorBoundary>
     );

@@ -102,10 +102,13 @@ services:
       - FLUSH_INTERVAL_MS=1000
       - WORKER_COUNT=4
       - LOG_LEVEL=info
+      - POSTGRES_URL=postgres://observer:observer123@postgres:5432/observer_auth?sslmode=disable
     depends_on:
       redis:
         condition: service_healthy
       clickhouse:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
     networks:
       - observer-network

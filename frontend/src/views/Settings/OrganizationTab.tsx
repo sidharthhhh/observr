@@ -41,64 +41,66 @@ export const OrganizationTab: React.FC = () => {
     };
 
     return (
-        <div className="org-settings">
-            <div className="card">
-                <div className="card-header">
-                    <h3>Organization Profile</h3>
-                    <p>Manage your organization's public profile and branding</p>
+        <div className="max-w-4xl">
+            <div className="bg-white dark:bg-[#1a1a2e] border border-gray-200 dark:border-[#2a2a3e] rounded-xl p-8 mb-8">
+                <div className="mb-8">
+                    <h3 className="text-xl font-semibold mb-2 text-gray-900 dark:text-white">Organization Profile</h3>
+                    <p className="text-gray-500 dark:text-[#9ca3af] text-sm m-0">Manage your organization's public profile and branding</p>
                 </div>
 
-                <form onSubmit={handleSubmit} className="org-form">
-                    <div className="form-group">
-                        <label>Organization Name</label>
+                <form onSubmit={handleSubmit}>
+                    <div className="mb-6">
+                        <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-[#e5e7eb]">Organization Name</label>
                         <input
                             type="text"
                             value={formData.name}
                             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                             placeholder="Acme Corp"
-                            className="input-field"
+                            className="w-full px-4 py-2.5 bg-gray-50 dark:bg-[#0f0f1e] border border-gray-300 dark:border-[#2a2a3e] rounded-md text-gray-900 dark:text-white text-sm focus:outline-none focus:border-primary transition-colors"
                         />
                     </div>
 
-                    <div className="form-group">
-                        <label>Website</label>
+                    <div className="mb-6">
+                        <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-[#e5e7eb]">Website</label>
                         <input
                             type="url"
                             value={formData.website}
                             onChange={(e) => setFormData({ ...formData, website: e.target.value })}
                             placeholder="https://acme.com"
-                            className="input-field"
+                            className="w-full px-4 py-2.5 bg-gray-50 dark:bg-[#0f0f1e] border border-gray-300 dark:border-[#2a2a3e] rounded-md text-gray-900 dark:text-white text-sm focus:outline-none focus:border-primary transition-colors"
                         />
                     </div>
 
-                    <div className="form-group">
-                        <label>Description</label>
+                    <div className="mb-6">
+                        <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-[#e5e7eb]">Description</label>
                         <textarea
                             value={formData.description}
                             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                             placeholder="Tell us about your organization..."
-                            className="input-field textarea"
+                            className="w-full px-4 py-2.5 bg-gray-50 dark:bg-[#0f0f1e] border border-gray-300 dark:border-[#2a2a3e] rounded-md text-gray-900 dark:text-white text-sm focus:outline-none focus:border-primary transition-colors resize-y min-h-[100px]"
                             rows={4}
                         />
                     </div>
 
-                    <div className="divider"></div>
+                    <div className="h-px bg-gray-200 dark:bg-[#2a2a3e] my-8"></div>
 
-                    <div className="info-section">
-                        <h3>Organization Details</h3>
+                    <div className="mb-8">
+                        <h3 className="text-lg font-semibold mb-5 text-gray-900 dark:text-white">Organization Details</h3>
 
-                        <div className="info-grid">
-                            <div className="info-item">
-                                <label>Tier</label>
-                                <div className="tier-badge">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <div>
+                                <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-[#e5e7eb]">Tier</label>
+                                <div className="inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-blue-500 to-violet-500 text-white rounded-full text-sm font-semibold">
                                     {organization?.tier === 'premium' ? '✨ Premium' : '🚀 Basic'}
                                 </div>
                             </div>
 
-                            <div className="info-item">
-                                <label>API Key</label>
-                                <div className="api-key-display">
-                                    <code>{organization?.api_key || '••••••••••••••'}</code>
+                            <div>
+                                <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-[#e5e7eb]">API Key</label>
+                                <div className="flex items-center gap-2.5 p-2.5 bg-gray-50 dark:bg-[#0f0f1e] border border-gray-300 dark:border-[#2a2a3e] rounded-md">
+                                    <code className="flex-1 font-mono text-emerald-600 dark:text-emerald-500 text-sm overflow-hidden text-ellipsis">
+                                        {organization?.api_key || '••••••••••••••'}
+                                    </code>
                                     {organization?.api_key && (
                                         <button
                                             type="button"
@@ -106,7 +108,7 @@ export const OrganizationTab: React.FC = () => {
                                                 navigator.clipboard.writeText(organization.api_key!);
                                                 toast.success('API key copied to clipboard');
                                             }}
-                                            className="copy-btn"
+                                            className="px-3 py-1 bg-gray-200 dark:bg-[#374151] hover:bg-gray-300 dark:hover:bg-[#4b5563] text-gray-800 dark:text-white border-0 rounded text-xs cursor-pointer transition-colors"
                                         >
                                             Copy
                                         </button>
@@ -124,7 +126,7 @@ export const OrganizationTab: React.FC = () => {
                                                     }
                                                 }
                                             }}
-                                            className="regenerate-btn"
+                                            className="px-3 py-1 bg-red-500 hover:bg-red-600 text-white border-0 rounded text-xs cursor-pointer transition-colors"
                                         >
                                             Regenerate
                                         </button>
@@ -134,300 +136,73 @@ export const OrganizationTab: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className="divider"></div>
+                    <div className="h-px bg-gray-200 dark:bg-[#2a2a3e] my-8"></div>
 
-                    <div className="branding-section">
-                        <h3>Branding</h3>
-                        <p>Customize how your dashboard looks</p>
+                    <div className="mb-8">
+                        <h3 className="text-lg font-semibold mb-2 text-gray-900 dark:text-white">Branding</h3>
+                        <p className="text-gray-500 dark:text-[#9ca3af] text-sm mb-5">Customize how your dashboard looks</p>
 
-                        <div className="form-row">
-                            <div className="form-group flex-1">
-                                <label>Logo URL</label>
+                        <div className="flex gap-5 items-start">
+                            <div className="flex-1">
+                                <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-[#e5e7eb]">Logo URL</label>
                                 <input
                                     type="text"
                                     value={formData.logo_url}
                                     onChange={(e) => setFormData({ ...formData, logo_url: e.target.value })}
                                     placeholder="https://..."
-                                    className="input-field"
+                                    className="w-full px-4 py-2.5 bg-gray-50 dark:bg-[#0f0f1e] border border-gray-300 dark:border-[#2a2a3e] rounded-md text-gray-900 dark:text-white text-sm focus:outline-none focus:border-primary transition-colors"
                                 />
-                                <small>Enter a URL for your company logo (PNG or SVG recommended)</small>
+                                <small className="block mt-1.5 text-gray-500 text-xs">Enter a URL for your company logo (PNG or SVG recommended)</small>
                             </div>
 
-                            <div className="form-group">
-                                <label>Brand Color</label>
-                                <div className="color-picker-wrapper">
+                            <div>
+                                <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-[#e5e7eb]">Brand Color</label>
+                                <div className="flex items-center gap-2.5">
                                     <input
                                         type="color"
                                         value={formData.brand_color}
                                         onChange={(e) => setFormData({ ...formData, brand_color: e.target.value })}
-                                        className="color-input"
+                                        className="w-10 h-10 p-0 border-0 rounded cursor-pointer bg-transparent"
                                     />
                                     <input
                                         type="text"
                                         value={formData.brand_color}
                                         onChange={(e) => setFormData({ ...formData, brand_color: e.target.value })}
-                                        className="input-field color-text"
+                                        className="w-24 px-4 py-2.5 bg-gray-50 dark:bg-[#0f0f1e] border border-gray-300 dark:border-[#2a2a3e] rounded-md text-gray-900 dark:text-white text-sm focus:outline-none focus:border-primary transition-colors"
                                     />
                                 </div>
                             </div>
                         </div>
 
                         {formData.logo_url && (
-                            <div className="preview-box">
-                                <label>Preview</label>
-                                <div className="logo-preview" style={{ borderColor: formData.brand_color }}>
-                                    <img src={formData.logo_url} alt="Logo Preview" onError={(e) => (e.currentTarget.style.display = 'none')} />
+                            <div className="mt-5">
+                                <label className="block mb-2 text-sm font-medium text-gray-700 dark:text-[#e5e7eb]">Preview</label>
+                                <div
+                                    className="w-32 h-16 border-2 border-dashed border-gray-300 dark:border-[#2a2a3e] rounded-lg flex items-center justify-center bg-gray-50 dark:bg-[#0f0f1e] p-2"
+                                    style={{ borderColor: formData.brand_color }}
+                                >
+                                    <img
+                                        src={formData.logo_url}
+                                        alt="Logo Preview"
+                                        className="max-w-full max-h-full object-contain"
+                                        onError={(e) => (e.currentTarget.style.display = 'none')}
+                                    />
                                 </div>
                             </div>
                         )}
                     </div>
 
-                    <div className="form-actions">
-                        <button type="submit" className="save-button" disabled={loading}>
+                    <div className="mt-10 flex justify-end">
+                        <button
+                            type="submit"
+                            disabled={loading}
+                            className="bg-primary hover:bg-blue-600 disabled:opacity-70 disabled:cursor-not-allowed text-white border-0 px-8 py-3 rounded-md font-medium cursor-pointer transition-colors"
+                        >
                             {loading ? 'Saving...' : 'Save Changes'}
                         </button>
                     </div>
                 </form>
             </div>
-
-            <style>{`
-                .org-settings {
-                    max-width: 800px;
-                }
-
-                .card {
-                    background: #1a1a2e;
-                    border: 1px solid #2a2a3e;
-                    border-radius: 12px;
-                    padding: 30px;
-                }
-
-                .card-header {
-                    margin-bottom: 30px;
-                }
-
-                .card-header h3 {
-                    margin: 0 0 8px 0;
-                    font-size: 20px;
-                    font-weight: 600;
-                }
-
-                .card-header p {
-                    margin: 0;
-                    color: #9ca3af;
-                    font-size: 14px;
-                }
-
-                .form-group {
-                    margin-bottom: 24px;
-                }
-
-                .form-group label {
-                    display: block;
-                    margin-bottom: 8px;
-                    color: #e5e7eb;
-                    font-size: 14px;
-                    font-weight: 500;
-                }
-
-                .input-field {
-                    width: 100%;
-                    padding: 10px 14px;
-                    background: #0f0f1e;
-                    border: 1px solid #2a2a3e;
-                    border-radius: 6px;
-                    color: #fff;
-                    font-size: 14px;
-                    transition: border-color 0.2s;
-                }
-
-                .input-field:focus {
-                    outline: none;
-                    border-color: #3b82f6;
-                }
-
-                .textarea {
-                    resize: vertical;
-                }
-
-                .divider {
-                    height: 1px;
-                    background: #2a2a3e;
-                    margin: 30px 0;
-                }
-
-                .branding-section h3 {
-                    font-size: 18px;
-                    margin: 0 0 8px 0;
-                }
-
-                .branding-section p {
-                    color: #9ca3af;
-                    margin: 0 0 20px 0;
-                    font-size: 14px;
-                }
-
-                .form-row {
-                    display: flex;
-                    gap: 20px;
-                    align-items: flex-start;
-                }
-
-                .flex-1 {
-                    flex: 1;
-                }
-
-                .color-picker-wrapper {
-                    display: flex;
-                    align-items: center;
-                    gap: 10px;
-                }
-
-                .color-input {
-                    width: 40px;
-                    height: 40px;
-                    padding: 0;
-                    border: none;
-                    border-radius: 4px;
-                    cursor: pointer;
-                    background: none;
-                }
-
-                .color-text {
-                    width: 100px;
-                }
-
-                .logo-preview {
-                    width: 120px;
-                    height: 60px;
-                    border: 2px dashed #2a2a3e;
-                    border-radius: 8px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    background: #0f0f1e;
-                    padding: 10px;
-                }
-
-                .logo-preview img {
-                    max-width: 100%;
-                    max-height: 100%;
-                    object-fit: contain;
-                }
-
-                .form-actions {
-                    margin-top: 40px;
-                    display: flex;
-                    justify-content: flex-end;
-                }
-
-                .save-button {
-                    background: #3b82f6;
-                    color: white;
-                    border: none;
-                    padding: 12px 30px;
-                    border-radius: 6px;
-                    font-weight: 500;
-                    cursor: pointer;
-                    transition: background 0.2s;
-                }
-
-                .save-button:hover:not(:disabled) {
-                    background: #2563eb;
-                }
-
-                .save-button:disabled {
-                    opacity: 0.7;
-                    cursor: not-allowed;
-                }
-
-                small {
-                    display: block;
-                    margin-top: 6px;
-                    color: #6b7280;
-                    font-size: 12px;
-                }
-
-                .info-section h3 {
-                    font-size: 18px;
-                    margin: 0 0 20px 0;
-                }
-
-                .info-grid {
-                    display: grid;
-                    grid-template-columns: repeat(2, 1fr);
-                    gap: 20px;
-                }
-
-                .info-item label {
-                    display: block;
-                    margin-bottom: 8px;
-                    color: #e5e7eb;
-                    font-size: 14px;
-                    font-weight: 500;
-                }
-
-                .tier-badge {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 6px;
-                    padding: 8px 16px;
-                    background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
-                    color: white;
-                    border-radius: 20px;
-                    font-weight: 600;
-                    font-size: 14px;
-                }
-
-                .api-key-display {
-                    display: flex;
-                    align-items: center;
-                    gap: 10px;
-                    padding: 10px 14px;
-                    background: #0f0f1e;
-                    border: 1px solid #2a2a3e;
-                    border-radius: 6px;
-                }
-
-                .api-key-display code {
-                    flex: 1;
-                    font-family: 'Courier New', monospace;
-                    color: #10b981;
-                    font-size: 13px;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                }
-
-                .copy-btn {
-                    background: #374151;
-                    color: white;
-                    border: none;
-                    padding: 4px 12px;
-                    border-radius: 4px;
-                    font-size: 12px;
-                    cursor: pointer;
-                    transition: background 0.2s;
-                }
-
-                .copy-btn:hover {
-                    background: #4b5563;
-                }
-
-                .regenerate-btn {
-                    background: #ef4444;
-                    color: white;
-                    border: none;
-                    padding: 4px 12px;
-                    border-radius: 4px;
-                    font-size: 12px;
-                    cursor: pointer;
-                    transition: background 0.2s;
-                }
-
-                .regenerate-btn:hover {
-                    background: #dc2626;
-                }
-            `}</style>
         </div>
     );
 };

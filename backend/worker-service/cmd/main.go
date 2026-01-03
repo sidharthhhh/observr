@@ -50,11 +50,24 @@ func main() {
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to initialize ClickHouse writer")
 	}
-	defer chWriter.Close()
+	// defer chWriter.Close() // Handled by CompositeWriter
 
 	log.Info().Msg("ClickHouse writer initialized")
 
-	batchProcessor := processor.NewBatchProcessor(chWriter, processor.BatchConfig{
+	// Initialize Postgres writer
+	pgWriter, err := storage.NewPostgresWriter(cfg.Postgres)
+	if err != nil {
+		log.Fatal().Err(err).Msg("Failed to initialize Postgres writer")
+	}
+	// defer pgWriter.Close() // Handled by CompositeWriter
+
+	log.Info().Msg("Postgres writer initialized")
+
+	// Create Composite Writer
+	compositeWriter := storage.NewCompositeWriter(chWriter, pgWriter)
+	defer compositeWriter.Close()
+
+	batchProcessor := processor.NewBatchProcessor(compositeWriter, processor.BatchConfig{
 		MaxBatchSize:    getEnvAsInt("BATCH_SIZE", 1000),
 		FlushIntervalMs: getEnvAsInt("FLUSH_INTERVAL_MS", 1000),
 	})
@@ -62,7 +75,7 @@ func main() {
 	log.Info().
 		Int("max_batch_size", batchProcessor.Config().MaxBatchSize).
 		Int("flush_interval_ms", batchProcessor.Config().FlushIntervalMs).
-		Msg("Batch processor initialized")
+		Msg("Batch processor initialized with composite storage (ClickHouse + Postgres)")
 
 	// Initialize Redis consumer
 	redisConsumer, err := consumer.NewRedisConsumer(cfg.Redis, batchProcessor)
