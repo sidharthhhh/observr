@@ -91,7 +91,7 @@ Write-Host "📊 ClickHouse: http://localhost:8123/play" -ForegroundColor White
 Write-Host "🔴 Redis: localhost:6379" -ForegroundColor White
 Write-Host ""
 Write-Host "Next Steps:" -ForegroundColor Yellow
-Write-Host "1. Open SIMPLE_SETUP.md for detailed instructions" -ForegroundColor White
+Write-Host "1. Open documentation/SIMPLE_SETUP.md for detailed instructions" -ForegroundColor White
 Write-Host "2. Build and run backend services (see Step 3)" -ForegroundColor White
 Write-Host "3. Run frontend (see Step 4)" -ForegroundColor White
 Write-Host "4. Send test data (see Step 5)" -ForegroundColor White

@@ -17,7 +17,7 @@ BEGIN
 
     -- 2. Create/Update Admin User
     INSERT INTO users (organization_id, email, password_hash, full_name, is_active)
-    VALUES (target_org_id, 'admin@gmail.com', '$2a$12$Xs/WvkcGzJlncAe4/hkrXeePnI8UTuaFAOFv8/bdj73jC0fRKXi1m', 'Super Admin', TRUE)
+    VALUES (target_org_id, 'admin@gmail.com', '$2a$12$NjflmuWDIwL1O4qdu8sLBOWKT8ZbM0RjWGGdx3XBlz178Tkag.gV2', 'Super Admin', TRUE)
     ON CONFLICT (email) DO UPDATE 
     SET password_hash = EXCLUDED.password_hash, is_active = TRUE
     RETURNING id INTO new_user_id;

@@ -16,7 +16,7 @@ docker-compose up -d --build
 http://localhost:3000
 ```
 
-See [QUICKSTART.md](QUICKSTART.md) for detailed instructions.
+See [documentation/QUICKSTART.md](documentation/QUICKSTART.md) for detailed instructions.
 
 ## ✨ Features
 
@@ -81,7 +81,7 @@ Observr/
 ├── frontend/                # React dashboard
 ├── scripts/                 # Setup & utility scripts
 ├── docker-compose.yml       # Local dev environment
-├── QUICKSTART.md           # Quick start guide
+├── documentation/           # Guides & architecture docs
 └── README.md               # This file
 ```
 
@@ -126,8 +126,8 @@ docker-compose up -d --build
 
 ## 📚 Documentation
 
-- **Quick Start**: [QUICKSTART.md](QUICKSTART.md)
-- **Progress Summary**: [PROGRESS.md](PROGRESS.md)
+- **Quick Start**: [documentation/QUICKSTART.md](documentation/QUICKSTART.md)
+- **Progress Summary**: [documentation/PROGRESS.md](documentation/PROGRESS.md)
 - **Backend Services**:
   - [Ingestion Service](backend/ingestion-service/README.md)
   - [Worker Service](backend/worker-service/README.md)
@@ -220,7 +220,7 @@ MIT License
 
 ## 🆘 Support
 
-Common issues and solutions in [QUICKSTART.md](QUICKSTART.md#troubleshooting)
+Common issues and solutions in [documentation/QUICKSTART.md](documentation/QUICKSTART.md#troubleshooting)
 
 For bugs or questions, check the documentation in each service's README.
 

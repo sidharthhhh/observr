@@ -136,7 +136,8 @@ services:
       - GO_ENV=production
       - OBSERVER_SERVICE_NAME=query-service
       - POSTGRES_URL=postgres://observer:observer123@postgres:5432/observer_auth?sslmode=disable
-      - JWT_SECRET=change-this-secret-in-production-use-env-file
+      - CHECK_TABLES=true
+      - OBSERVR_API_KEY=obs_BOb-LW8j-CZTg_bNDyWD9d-Vzt197GcspoYT714sdjU
     depends_on:
       clickhouse:
         condition: service_healthy
