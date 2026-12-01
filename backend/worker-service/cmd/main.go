@@ -45,8 +45,16 @@ func main() {
 	// Set log level
 	setLogLevel(cfg.Logging.Level)
 
-	// Initialize ClickHouse writer
-	chWriter, err := storage.NewClickHouseWriter(cfg.ClickHouse)
+	// Initialize ClickHouse writer (with brief startup retry for container ordering)
+	var chWriter *storage.ClickHouseWriter
+	for attempt := 1; attempt <= 10; attempt++ {
+		chWriter, err = storage.NewClickHouseWriter(cfg.ClickHouse)
+		if err == nil {
+			break
+		}
+		log.Warn().Err(err).Int("attempt", attempt).Msg("Waiting for ClickHouse writer...")
+		time.Sleep(2 * time.Second)
+	}
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to initialize ClickHouse writer")
 	}

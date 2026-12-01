@@ -51,8 +51,16 @@ func main() {
 	// Set log level
 	setLogLevel(cfg.Logging.Level)
 
-	// Initialize ClickHouse reader
-	chReader, err := storage.NewClickHouseReader(cfg.ClickHouse)
+	// Initialize ClickHouse reader (with brief startup retry for container ordering)
+	var chReader *storage.ClickHouseReader
+	for attempt := 1; attempt <= 10; attempt++ {
+		chReader, err = storage.NewClickHouseReader(cfg.ClickHouse)
+		if err == nil {
+			break
+		}
+		log.Warn().Err(err).Int("attempt", attempt).Msg("Waiting for ClickHouse reader...")
+		time.Sleep(2 * time.Second)
+	}
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to initialize ClickHouse reader")
 	}

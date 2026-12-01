@@ -15,7 +15,7 @@ services:
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-observer123}
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
     healthcheck:
-      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
+      test: ["CMD-SHELL", "clickhouse-client --user \"${CLICKHOUSE_USER:-observer}\" --password \"${CLICKHOUSE_PASSWORD:-observer123}\" --database \"${CLICKHOUSE_DATABASE:-observer}\" --query \"SELECT 1\""]
       interval: 10s
       timeout: 5s
       retries: 5
