@@ -63,7 +63,7 @@ Write-Host ""
 if ($success.Count -eq $services.Count) {
     Write-Host "All services built successfully!" -ForegroundColor Green
     Write-Host ""
-    Write-Host "To run services, see SIMPLE_SETUP.md Step 3" -ForegroundColor White
+    Write-Host "To run services, see documentation/SIMPLE_SETUP.md Step 3" -ForegroundColor White
 }
 else {
     Write-Host "Some builds failed. Check errors above." -ForegroundColor Yellow

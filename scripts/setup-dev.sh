@@ -1,75 +1,44 @@
-#!/bin/bash
-
+#!/usr/bin/env bash
 # Observer Platform - Development Environment Setup
-# Sets up the complete development environment
+# Delegates to preflight checks, env initialization, simple infra compose, and DB setup.
 
-set -e
+set -euo pipefail
 
-echo "🚀 Observer Platform - Development Setup"
-echo "=========================================="
-echo ""
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$PROJECT_ROOT"
 
-# Check prerequisites
-echo "📋 Checking prerequisites..."
-command -v docker >/dev/null 2>&1 || { echo "❌ Docker is required but not installed. Aborting." >&2; exit 1; }
-command -v docker-compose >/dev/null 2>&1 || { echo "❌ Docker Compose is required but not installed. Aborting." >&2; exit 1; }
-echo "✅ Docker and Docker Compose found"
-echo ""
+echo "=== Observer Platform - Development Setup ==="
 
-# Create data directories
-echo "📁 Creating data directories..."
-mkdir -p data/clickhouse
-mkdir -p data/redis
-echo "✅ Data directories created"
-echo ""
+chmod +x scripts/*.sh
 
-# Copy environment file
-if [ ! -f .env ]; then
-    echo "📝 Creating .env file from template..."
-    cp .env.example .env
-    echo "✅ .env file created (please update with your values)"
-    echo ""
+MODE=dev ./scripts/preflight-check.sh
+./scripts/init-env.sh
+
+mkdir -p data/clickhouse data/redis backups
+
+echo "Starting infrastructure services (ClickHouse, Redis, PostgreSQL)..."
+if docker compose version >/dev/null 2>&1; then
+    docker compose -f docker-compose.simple.yml up -d
 else
-    echo "ℹ️  .env file already exists, skipping"
-    echo ""
+    docker-compose -f docker-compose.simple.yml up -d
 fi
 
-# Start infrastructure services
-echo "🐳 Starting infrastructure services (ClickHouse & Redis)..."
-docker-compose up -d clickhouse redis
-echo ""
+echo "Waiting for infrastructure health..."
+for svc in observer-clickhouse observer-redis observer-postgres; do
+    for i in $(seq 1 30); do
+        status=$(docker inspect --format='{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$svc" 2>/dev/null || echo "missing")
+        if [ "$status" = "healthy" ]; then
+            echo "  [OK] $svc is healthy"
+            break
+        fi
+        [ "$i" -eq 30 ] && { echo "Timed out waiting for $svc" >&2; exit 1; }
+        sleep 2
+    done
+done
 
-# Wait for services to be healthy
-echo "⏳ Waiting for services to be healthy..."
-sleep 5
-echo ""
+./scripts/setup_databases.sh
 
-# Run migrations
-echo "📦 Running database migrations..."
-bash scripts/run-migrations.sh
 echo ""
-
-# Print status
-echo "📊 Service status:"
-docker-compose ps
-echo ""
-
-# Print next steps
-echo "✨ Development environment setup complete!"
-echo ""
-echo "📝 Next steps:"
-echo "   1. Start backend services:"
-echo "      cd backend/ingestion-service && go run cmd/main.go"
-echo "      cd backend/worker-service && go run cmd/main.go"
-echo "      cd backend/query-service && go run cmd/main.go"
-echo ""
-echo "   2. Start frontend:"
-echo "      cd frontend && npm install && npm run dev"
-echo ""
-echo "   3. Test with example agent:"
-echo "      cd agents/go-sdk/examples/nethttp && go run main.go"
-echo ""
-echo "   4. Access dashboard:"
-echo "      http://localhost:3000"
-echo ""
-echo "Happy observing! 🎉"
+echo "Development infrastructure is ready!"
+echo "See documentation/SIMPLE_SETUP.md to run backend services and frontend locally."

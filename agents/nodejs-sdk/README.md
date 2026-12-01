@@ -18,6 +18,31 @@ The official TypeScript/JavaScript SDK for the Observer API observability platfo
 npm install @observer/nodejs-sdk
 ```
 
+## Local Installation (Without Publishing)
+
+If you are developing locally and want to use this SDK in another project on your machine, you don't need to publish it to npm.
+
+**Option 1: Install from folder**
+```bash
+npm install /path/to/observr/agents/nodejs-sdk
+```
+
+**Option 2: Install from tarball**
+First, build and pack the SDK:
+```bash
+cd agents/nodejs-sdk
+npm install
+npm run build
+npm pack
+# This creates a file like observer-nodejs-sdk-1.0.0.tgz
+```
+
+Then in your other project:
+```bash
+npm install /path/to/observr/agents/nodejs-sdk/observer-nodejs-sdk-1.0.0.tgz
+
+```
+
 ## Quick Start
 
 ### Express

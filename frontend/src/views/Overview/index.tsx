@@ -7,25 +7,28 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import { useTimeRangeStore } from '@/stores/timeRangeStore';
+import { useUIStore } from '@/stores/uiStore';
 import { MetricCard } from '@/components/MetricCard';
 import { Activity, AlertCircle, Clock, TrendingUp, Server } from 'lucide-react';
 import { TrafficChart } from './TrafficChart';
 
 export function OverviewView() {
     const { start, end } = useTimeRangeStore();
+    const { autoRefresh, refreshInterval } = useUIStore();
+    const refetchInterval = autoRefresh ? refreshInterval * 1000 : false;
 
     // Fetch summary metrics
     const { data: summaryData, isLoading: summaryLoading } = useQuery({
         queryKey: ['overview_summary', start, end],
         queryFn: () => api.getOverview({ start, end }),
-        refetchInterval: 30000,
+        refetchInterval,
     });
 
     // Fetch time-series data for chart
     const { data: seriesData, isLoading: seriesLoading } = useQuery({
         queryKey: ['overview_series', start, end],
         queryFn: () => api.getOverviewSeries({ start, end }),
-        refetchInterval: 30000,
+        refetchInterval,
     });
 
     return (

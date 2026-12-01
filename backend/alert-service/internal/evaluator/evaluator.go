@@ -2,33 +2,59 @@ package evaluator
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
+	"os"
+	"sync"
 	"time"
 
+	"github.com/ClickHouse/clickhouse-go/v2"
+	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 	"github.com/observer/backend/alert-service/internal/notifier"
 	"github.com/observer/backend/alert-service/internal/store"
 	"github.com/rs/zerolog/log"
 )
 
 type Evaluator struct {
-	store    *store.Store
-	notifier *notifier.Notifier
-	db       *sql.DB // ClickHouse connection
+	store         *store.Store
+	notifier      *notifier.Notifier
+	conn          driver.Conn
+	mu            sync.Mutex
+	lastTriggered map[int64]time.Time
 }
 
 func NewEvaluator(store *store.Store, notifier *notifier.Notifier, clickhouseURL string) (*Evaluator, error) {
-	// Simple ClickHouse connection for now (using standard sql with clickhouse-go driver)
-	// In a real app, we might use the shared library or a proper CH driver
-	// For this prototype, we'll assume the driver is registered in main
+	var conn driver.Conn
+	if clickhouseURL != "" {
+		dbName := getEnv("CLICKHOUSE_DATABASE", "observer")
+		user := getEnv("CLICKHOUSE_USER", "observer")
+		pass := getEnv("CLICKHOUSE_PASSWORD", "observer123")
 
-	// db, err := sql.Open("clickhouse", clickhouseURL)
-	// For simplicity in this step, we will defer CH connection to the Run loop or inject it
-	// Re-using the logic from query-service would be best, but let's keep it decoupled.
+		var err error
+		conn, err = clickhouse.Open(&clickhouse.Options{
+			Addr: []string{clickhouseURL},
+			Auth: clickhouse.Auth{
+				Database: dbName,
+				Username: user,
+				Password: pass,
+			},
+			DialTimeout: 5 * time.Second,
+		})
+		if err != nil {
+			log.Warn().Err(err).Msg("Failed to initialize ClickHouse connection for alerts")
+		} else {
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			if pingErr := conn.Ping(ctx); pingErr != nil {
+				log.Warn().Err(pingErr).Msg("ClickHouse ping failed during alert evaluator init; will retry on evaluation")
+			}
+			cancel()
+		}
+	}
 
 	return &Evaluator{
-		store:    store,
-		notifier: notifier,
+		store:         store,
+		notifier:      notifier,
+		conn:          conn,
+		lastTriggered: make(map[int64]time.Time),
 	}, nil
 }
 
@@ -47,40 +73,127 @@ func (e *Evaluator) Run(ctx context.Context) {
 }
 
 func (e *Evaluator) evaluateRules(ctx context.Context) {
-	rules, err := e.store.ListRules()
+	if e.conn == nil {
+		return
+	}
+
+	rules, err := e.store.ListAllRules()
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to list alert rules")
 		return
 	}
 
 	for _, rule := range rules {
-		// Mock Evaluation Logic for Prototype
-		// Real implementation would query ClickHouse here using rule.Query
-		log.Info().Str("rule", rule.Name).Msg("Evaluating rule...")
-
-		// Mock Trigger Logic for Prototype Testing
-		triggered := false
-
-		// In a real scenario, we would execute: e.db.Query(rule.Query)
-		// For now, checks based on Name or Query field to simulate behavior
-		if rule.Query == "LATENCY_HIGH" || rule.Query == "REQUEST_LIMIT" || rule.Query == "ERROR_RATE" {
-			// Always trigger for test purposes immediately, or maybe alternating?
-			// Let's make it always trigger for now to satisfy "i wanted to test"
-			triggered = true
-			log.Info().Str("rule", rule.Name).Msg("Rule condition met (Mocked)")
-		} else if rule.Name == "Test Rule" {
-			triggered = true
+		if e.inCooldown(rule.ID, rule.Duration) {
+			continue
 		}
 
-		if triggered {
+		value, ok, err := e.evaluateRule(ctx, rule)
+		if err != nil {
+			log.Error().Err(err).Int64("rule_id", rule.ID).Str("rule", rule.Name).Msg("Failed to evaluate rule")
+			continue
+		}
+		if !ok {
+			continue
+		}
+
+		if value > rule.Threshold {
+			log.Warn().
+				Int64("rule_id", rule.ID).
+				Int("organization_id", rule.OrganizationID).
+				Str("rule", rule.Name).
+				Float64("value", value).
+				Float64("threshold", rule.Threshold).
+				Msg("Alert threshold exceeded")
+
 			err := e.notifier.SendEmail(
 				rule.Email,
-				fmt.Sprintf("Alert Triggered: %s", rule.Name),
-				fmt.Sprintf("The rule %s has been triggered. Threshold: %f", rule.Name, rule.Threshold),
+				fmt.Sprintf("[Observr Alert] %s triggered", rule.Name),
+				fmt.Sprintf(
+					"Alert rule '%s' (%s) exceeded threshold.\nCurrent value: %.2f\nThreshold: %.2f\nWindow: %s\n",
+					rule.Name, rule.Query, value, rule.Threshold, rule.Duration,
+				),
 			)
 			if err != nil {
 				log.Error().Err(err).Str("rule", rule.Name).Msg("Failed to send alert email")
+				continue
 			}
+
+			e.markTriggered(rule.ID)
 		}
 	}
+}
+
+func (e *Evaluator) evaluateRule(ctx context.Context, rule store.AlertRule) (float64, bool, error) {
+	windowSeconds := parseWindowSeconds(rule.Duration)
+
+	var query string
+	switch rule.Query {
+	case "LATENCY_HIGH":
+		query = `
+			SELECT if(count() = 0, 0.0, quantile(0.95)(latency_ms))
+			FROM api_metrics_raw
+			WHERE organization_id = ? AND timestamp >= now() - INTERVAL ? SECOND
+		`
+	case "ERROR_RATE":
+		query = `
+			SELECT if(count() = 0, 0.0, (countIf(is_error) * 100.0) / count())
+			FROM api_metrics_raw
+			WHERE organization_id = ? AND timestamp >= now() - INTERVAL ? SECOND
+		`
+	case "REQUEST_LIMIT":
+		query = `
+			SELECT toFloat64(count())
+			FROM api_metrics_raw
+			WHERE organization_id = ? AND timestamp >= now() - INTERVAL ? SECOND
+		`
+	default:
+		return 0, false, nil
+	}
+
+	evalCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	var value float64
+	if err := e.conn.QueryRow(evalCtx, query, rule.OrganizationID, windowSeconds).Scan(&value); err != nil {
+		return 0, false, err
+	}
+	return value, true, nil
+}
+
+func (e *Evaluator) inCooldown(ruleID int64, durationStr string) bool {
+	cooldown := 5 * time.Minute
+	if d, err := time.ParseDuration(durationStr); err == nil && d > cooldown {
+		cooldown = d
+	}
+
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	last, exists := e.lastTriggered[ruleID]
+	return exists && time.Since(last) < cooldown
+}
+
+func (e *Evaluator) markTriggered(ruleID int64) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.lastTriggered[ruleID] = time.Now()
+}
+
+func parseWindowSeconds(durationStr string) uint64 {
+	d, err := time.ParseDuration(durationStr)
+	if err != nil || d <= 0 {
+		return 300
+	}
+	secs := uint64(d.Seconds())
+	if secs == 0 {
+		return 60
+	}
+	return secs
+}
+
+func getEnv(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
 }

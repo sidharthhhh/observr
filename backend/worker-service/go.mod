@@ -7,6 +7,7 @@ replace github.com/observer/backend/shared => ../shared
 require (
 	github.com/ClickHouse/clickhouse-go/v2 v2.15.0
 	github.com/go-redis/redis/v8 v8.11.5
+	github.com/lib/pq v1.12.3
 	github.com/observer/backend/shared v0.0.0
 	github.com/rs/zerolog v1.31.0
 )

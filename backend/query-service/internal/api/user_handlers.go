@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"os"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
@@ -162,8 +163,11 @@ func (h *UserHandler) InviteUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Send invitation email
-	// TODO: Get frontend URL from config/env
-	loginURL := "http://localhost:5173/login"
+	frontendURL := os.Getenv("FRONTEND_URL")
+	if frontendURL == "" {
+		frontendURL = "http://localhost:3000"
+	}
+	loginURL := frontendURL + "/login"
 
 	if err := h.emailService.SendInvitation(req.Email, tempPassword, loginURL); err != nil {
 		log.Error().Err(err).Str("email", req.Email).Msg("Failed to send invitation email")

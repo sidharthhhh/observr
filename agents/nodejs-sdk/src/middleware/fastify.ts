@@ -15,14 +15,18 @@ export const observerPlugin: FastifyPluginCallback<{
 
     // Add onResponse hook
     fastify.addHook('onResponse', (request: FastifyRequest, reply: FastifyReply, done) => {
-        const latency = reply.getResponseTime();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const latency = (reply as any).getResponseTime ? (reply as any).getResponseTime() : 0;
 
         // Get route pattern from Fastify
-        const route = request.routerPath || request.url;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const route = (request as any).routerPath || request.url;
+
+        const statusCode = reply.statusCode;
 
         // Track metrics (async, non-blocking)
         setImmediate(() => {
-            client.track(request.method, route, reply.statusCode, latency);
+            client.track(request.method, route, statusCode, latency);
         });
 
         done();

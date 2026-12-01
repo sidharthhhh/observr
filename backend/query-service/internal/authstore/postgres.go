@@ -3,6 +3,9 @@ package authstore
 import (
 	"database/sql"
 	"fmt"
+	"io/fs"
+	"sort"
+	"strings"
 
 	_ "github.com/lib/pq"
 	"github.com/observer/backend/query-service/internal/models"
@@ -25,6 +28,35 @@ func NewStore(postgresURL string) (*Store, error) {
 	}
 
 	return &Store{db: db}, nil
+}
+
+// RunMigrations executes all embedded SQL migration files in alphabetical order.
+// All migrations are idempotent and safe to run on every startup.
+func (s *Store) RunMigrations(migrationsFS fs.FS) error {
+	entries, err := fs.ReadDir(migrationsFS, ".")
+	if err != nil {
+		return fmt.Errorf("failed to read embedded migrations: %w", err)
+	}
+
+	var sqlFiles []string
+	for _, entry := range entries {
+		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".sql") {
+			sqlFiles = append(sqlFiles, entry.Name())
+		}
+	}
+	sort.Strings(sqlFiles)
+
+	for _, name := range sqlFiles {
+		content, err := fs.ReadFile(migrationsFS, name)
+		if err != nil {
+			return fmt.Errorf("failed to read migration %s: %w", name, err)
+		}
+		if _, err := s.db.Exec(string(content)); err != nil {
+			return fmt.Errorf("failed to execute migration %s: %w", name, err)
+		}
+	}
+
+	return nil
 }
 
 // Close closes the database connection
@@ -338,11 +370,16 @@ func (s *Store) UpdateUserRoles(userID int, roleIDs []int, assignedBy int) error
 	return tx.Commit()
 }
 
-// ListRoles lists all roles
-func (s *Store) ListRoles() ([]models.Role, error) {
-	query := `SELECT id, name, description, is_system FROM roles ORDER BY name`
+// ListRoles lists all system roles and organization-specific custom roles
+func (s *Store) ListRoles(orgID int) ([]models.Role, error) {
+	query := `
+		SELECT id, organization_id, name, description, is_system
+		FROM roles
+		WHERE organization_id IS NULL OR organization_id = $1
+		ORDER BY is_system DESC, name
+	`
 
-	rows, err := s.db.Query(query)
+	rows, err := s.db.Query(query, orgID)
 	if err != nil {
 		return nil, err
 	}
@@ -351,7 +388,7 @@ func (s *Store) ListRoles() ([]models.Role, error) {
 	var roles []models.Role
 	for rows.Next() {
 		var role models.Role
-		if err := rows.Scan(&role.ID, &role.Name, &role.Description, &role.IsSystem); err != nil {
+		if err := rows.Scan(&role.ID, &role.OrganizationID, &role.Name, &role.Description, &role.IsSystem); err != nil {
 			return nil, err
 		}
 		roles = append(roles, role)
@@ -359,36 +396,40 @@ func (s *Store) ListRoles() ([]models.Role, error) {
 	return roles, nil
 }
 
-// GetRoleByID retrieves a role by ID
-func (s *Store) GetRoleByID(id int) (*models.Role, error) {
-	query := `SELECT id, name, description, is_system FROM roles WHERE id = $1`
+// GetRoleByID retrieves a role by ID if it is a system role or belongs to orgID
+func (s *Store) GetRoleByID(id, orgID int) (*models.Role, error) {
+	query := `
+		SELECT id, organization_id, name, description, is_system
+		FROM roles
+		WHERE id = $1 AND (organization_id IS NULL OR organization_id = $2)
+	`
 
 	role := &models.Role{}
-	err := s.db.QueryRow(query, id).Scan(&role.ID, &role.Name, &role.Description, &role.IsSystem)
+	err := s.db.QueryRow(query, id, orgID).Scan(&role.ID, &role.OrganizationID, &role.Name, &role.Description, &role.IsSystem)
 	if err != nil {
 		return nil, err
 	}
 	return role, nil
 }
 
-// CreateRole creates a new custom role
+// CreateRole creates a new organization-scoped custom role
 func (s *Store) CreateRole(role *models.Role) error {
 	query := `
-		INSERT INTO roles (name, description, is_system)
-		VALUES ($1, $2, $3)
+		INSERT INTO roles (organization_id, name, description, is_system)
+		VALUES ($1, $2, $3, $4)
 		RETURNING id
 	`
-	return s.db.QueryRow(query, role.Name, role.Description, role.IsSystem).Scan(&role.ID)
+	return s.db.QueryRow(query, role.OrganizationID, role.Name, role.Description, role.IsSystem).Scan(&role.ID)
 }
 
-// UpdateRole updates a role
-func (s *Store) UpdateRole(role *models.Role) error {
+// UpdateRole updates a custom role belonging to the caller's organization
+func (s *Store) UpdateRole(role *models.Role, orgID int) error {
 	query := `
 		UPDATE roles
 		SET name = $1, description = $2, updated_at = CURRENT_TIMESTAMP
-		WHERE id = $3 AND is_system = FALSE
+		WHERE id = $3 AND organization_id = $4 AND is_system = FALSE
 	`
-	result, err := s.db.Exec(query, role.Name, role.Description, role.ID)
+	result, err := s.db.Exec(query, role.Name, role.Description, role.ID, orgID)
 	if err != nil {
 		return err
 	}
@@ -403,10 +444,10 @@ func (s *Store) UpdateRole(role *models.Role) error {
 	return nil
 }
 
-// DeleteRole deletes a custom role
-func (s *Store) DeleteRole(id int) error {
-	query := `DELETE FROM roles WHERE id = $1 AND is_system = FALSE`
-	result, err := s.db.Exec(query, id)
+// DeleteRole deletes a custom role belonging to the caller's organization
+func (s *Store) DeleteRole(id, orgID int) error {
+	query := `DELETE FROM roles WHERE id = $1 AND organization_id = $2 AND is_system = FALSE`
+	result, err := s.db.Exec(query, id, orgID)
 	if err != nil {
 		return err
 	}
@@ -442,13 +483,23 @@ func (s *Store) ListPermissions() ([]models.Permission, error) {
 	return permissions, nil
 }
 
-// UpdateRolePermissions replaces role permissions
-func (s *Store) UpdateRolePermissions(roleID int, permissionIDs []int) error {
+// UpdateRolePermissions replaces permissions on a non-system role owned by orgID
+func (s *Store) UpdateRolePermissions(roleID, orgID int, permissionIDs []int) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+
+	var isSystem bool
+	var roleOrgID sql.NullInt64
+	err = tx.QueryRow("SELECT is_system, organization_id FROM roles WHERE id = $1", roleID).Scan(&isSystem, &roleOrgID)
+	if err != nil {
+		return err
+	}
+	if isSystem || !roleOrgID.Valid || int(roleOrgID.Int64) != orgID {
+		return fmt.Errorf("cannot modify system or cross-organization role")
+	}
 
 	// Remove existing permissions
 	if _, err := tx.Exec("DELETE FROM role_permissions WHERE role_id = $1", roleID); err != nil {

@@ -50,15 +50,11 @@ do {
 } until ($result -eq "PONG")
 Write-Host " ✅ Redis is ready" -ForegroundColor Green
 
-# Run migrations
+# Run automated idempotent migrations for PostgreSQL and ClickHouse
 Write-Host ""
-Write-Host "🔄 Running ClickHouse migrations..." -ForegroundColor Yellow
-Start-Sleep -Seconds 5  # Give ClickHouse a moment to fully initialize
-
-# Create database and run migrations
-docker-compose exec -T clickhouse clickhouse-client --query "CREATE DATABASE IF NOT EXISTS observer" 2>$null
-docker-compose exec -T clickhouse clickhouse-client --database=observer --queries-file=/docker-entrypoint-initdb.d/001_initial_schema.sql 2>$null
-docker-compose exec -T clickhouse clickhouse-client --database=observer --queries-file=/docker-entrypoint-initdb.d/002_materialized_views.sql 2>$null
+Write-Host "🔄 Running database migrations..." -ForegroundColor Yellow
+Start-Sleep -Seconds 3
+& (Join-Path $scriptPath "setup_databases.ps1")
 
 Write-Host "✅ Migrations complete" -ForegroundColor Green
 Write-Host ""

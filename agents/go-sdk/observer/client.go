@@ -93,12 +93,5 @@ func (c *Client) Close() error {
 
 // Flush manually flushes buffered events
 func (c *Client) Flush() {
-	// Force a flush by getting events and sending them
-	events := c.transport.buffer.Flush()
-	if len(events) > 0 {
-		// Re-add to buffer and let transport handle sending
-		for _, event := range events {
-			c.transport.buffer.Add(event)
-		}
-	}
+	c.transport.flush()
 }

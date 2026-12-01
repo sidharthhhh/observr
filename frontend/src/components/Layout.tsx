@@ -85,6 +85,20 @@ export function Layout({ children }: LayoutProps) {
                                 {!isSidebarCollapsed && <span>{item.name}</span>}
                             </NavLink>
                         ))}
+                        {user?.is_platform_admin && (
+                            <NavLink
+                                to="/admin/dashboard"
+                                className={({ isActive }) =>
+                                    `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                                    }`
+                                }
+                            >
+                                <Building className="h-5 w-5 flex-shrink-0" />
+                                {!isSidebarCollapsed && <span>Platform Admin</span>}
+                            </NavLink>
+                        )}
                     </nav>
 
                     {/* Footer */}

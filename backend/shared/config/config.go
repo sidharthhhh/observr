@@ -13,6 +13,7 @@ type Config struct {
 	Server     ServerConfig
 	Redis      RedisConfig
 	ClickHouse ClickHouseConfig
+	Postgres   PostgresConfig
 	Logging    LoggingConfig
 }
 
@@ -38,6 +39,13 @@ type ClickHouseConfig struct {
 	Database     string
 	User         string
 	Password     string
+	MaxOpenConns int
+	MaxIdleConns int
+}
+
+// PostgresConfig holds PostgreSQL connection configuration
+type PostgresConfig struct {
+	URL          string
 	MaxOpenConns int
 	MaxIdleConns int
 }
@@ -71,6 +79,11 @@ func Load() (*Config, error) {
 			Password:     getEnv("CLICKHOUSE_PASSWORD", "observer123"),
 			MaxOpenConns: getEnvAsInt("CLICKHOUSE_MAX_OPEN_CONNS", 10),
 			MaxIdleConns: getEnvAsInt("CLICKHOUSE_MAX_IDLE_CONNS", 5),
+		},
+		Postgres: PostgresConfig{
+			URL:          getEnv("POSTGRES_URL", "postgres://observer:observer123@localhost:5432/observer_auth?sslmode=disable"),
+			MaxOpenConns: getEnvAsInt("POSTGRES_MAX_OPEN_CONNS", 25),
+			MaxIdleConns: getEnvAsInt("POSTGRES_MAX_IDLE_CONNS", 5),
 		},
 		Logging: LoggingConfig{
 			Level:  getEnv("LOG_LEVEL", "info"),
@@ -107,6 +120,11 @@ func (c *Config) Validate() error {
 	}
 	if c.ClickHouse.Database == "" {
 		return fmt.Errorf("CLICKHOUSE_DATABASE is required")
+	}
+
+	// Postgres validation
+	if c.Postgres.URL == "" {
+		return fmt.Errorf("POSTGRES_URL is required")
 	}
 
 	// Logging validation

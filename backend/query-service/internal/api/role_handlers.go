@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/observer/backend/query-service/internal/auth"
 	"github.com/observer/backend/query-service/internal/authstore"
 	"github.com/observer/backend/query-service/internal/models"
 	"github.com/rs/zerolog/log"
@@ -23,7 +24,13 @@ func NewRoleHandler(store *authstore.Store) *RoleHandler {
 
 // ListRoles handles GET /api/v1/roles
 func (h *RoleHandler) ListRoles(w http.ResponseWriter, r *http.Request) {
-	roles, err := h.store.ListRoles()
+	orgID, ok := auth.GetOrganizationIDFromRequest(r)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	roles, err := h.store.ListRoles(orgID)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to list roles")
 		http.Error(w, "Failed to list roles", http.StatusInternalServerError)
@@ -46,6 +53,12 @@ func (h *RoleHandler) ListRoles(w http.ResponseWriter, r *http.Request) {
 
 // GetRole handles GET /api/v1/roles/:id
 func (h *RoleHandler) GetRole(w http.ResponseWriter, r *http.Request) {
+	orgID, ok := auth.GetOrganizationIDFromRequest(r)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	idParam := chi.URLParam(r, "id")
 	id, err := strconv.Atoi(idParam)
 	if err != nil {
@@ -53,7 +66,7 @@ func (h *RoleHandler) GetRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	role, err := h.store.GetRoleByID(id)
+	role, err := h.store.GetRoleByID(id, orgID)
 	if err != nil {
 		http.Error(w, "Role not found", http.StatusNotFound)
 		return
@@ -73,6 +86,12 @@ func (h *RoleHandler) GetRole(w http.ResponseWriter, r *http.Request) {
 
 // CreateRole handles POST /api/v1/roles
 func (h *RoleHandler) CreateRole(w http.ResponseWriter, r *http.Request) {
+	orgID, ok := auth.GetOrganizationIDFromRequest(r)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	var req models.CreateRoleRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
@@ -85,9 +104,10 @@ func (h *RoleHandler) CreateRole(w http.ResponseWriter, r *http.Request) {
 	}
 
 	role := &models.Role{
-		Name:        req.Name,
-		Description: req.Description,
-		IsSystem:    false, // Custom roles are never system roles
+		OrganizationID: &orgID,
+		Name:           req.Name,
+		Description:    req.Description,
+		IsSystem:       false, // Custom roles are never system roles
 	}
 
 	if err := h.store.CreateRole(role); err != nil {
@@ -103,6 +123,12 @@ func (h *RoleHandler) CreateRole(w http.ResponseWriter, r *http.Request) {
 
 // UpdateRole handles PUT /api/v1/roles/:id
 func (h *RoleHandler) UpdateRole(w http.ResponseWriter, r *http.Request) {
+	orgID, ok := auth.GetOrganizationIDFromRequest(r)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	idParam := chi.URLParam(r, "id")
 	id, err := strconv.Atoi(idParam)
 	if err != nil {
@@ -117,12 +143,13 @@ func (h *RoleHandler) UpdateRole(w http.ResponseWriter, r *http.Request) {
 	}
 
 	role := &models.Role{
-		ID:          id,
-		Name:        req.Name,
-		Description: req.Description,
+		ID:             id,
+		OrganizationID: &orgID,
+		Name:           req.Name,
+		Description:    req.Description,
 	}
 
-	if err := h.store.UpdateRole(role); err != nil {
+	if err := h.store.UpdateRole(role, orgID); err != nil {
 		log.Error().Err(err).Msg("Failed to update role")
 		http.Error(w, "Failed to update role or role is a system role", http.StatusBadRequest)
 		return
@@ -134,6 +161,12 @@ func (h *RoleHandler) UpdateRole(w http.ResponseWriter, r *http.Request) {
 
 // DeleteRole handles DELETE /api/v1/roles/:id
 func (h *RoleHandler) DeleteRole(w http.ResponseWriter, r *http.Request) {
+	orgID, ok := auth.GetOrganizationIDFromRequest(r)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	idParam := chi.URLParam(r, "id")
 	id, err := strconv.Atoi(idParam)
 	if err != nil {
@@ -141,7 +174,7 @@ func (h *RoleHandler) DeleteRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.store.DeleteRole(id); err != nil {
+	if err := h.store.DeleteRole(id, orgID); err != nil {
 		log.Error().Err(err).Msg("Failed to delete role")
 		http.Error(w, "Failed to delete role or role is a system role", http.StatusBadRequest)
 		return
@@ -152,10 +185,21 @@ func (h *RoleHandler) DeleteRole(w http.ResponseWriter, r *http.Request) {
 
 // GetRolePermissions handles GET /api/v1/roles/:id/permissions
 func (h *RoleHandler) GetRolePermissions(w http.ResponseWriter, r *http.Request) {
+	orgID, ok := auth.GetOrganizationIDFromRequest(r)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	idParam := chi.URLParam(r, "id")
 	id, err := strconv.Atoi(idParam)
 	if err != nil {
 		http.Error(w, "Invalid role ID", http.StatusBadRequest)
+		return
+	}
+
+	if _, err := h.store.GetRoleByID(id, orgID); err != nil {
+		http.Error(w, "Role not found", http.StatusNotFound)
 		return
 	}
 
@@ -172,6 +216,12 @@ func (h *RoleHandler) GetRolePermissions(w http.ResponseWriter, r *http.Request)
 
 // UpdateRolePermissions handles PUT /api/v1/roles/:id/permissions
 func (h *RoleHandler) UpdateRolePermissions(w http.ResponseWriter, r *http.Request) {
+	orgID, ok := auth.GetOrganizationIDFromRequest(r)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	idParam := chi.URLParam(r, "id")
 	id, err := strconv.Atoi(idParam)
 	if err != nil {
@@ -185,9 +235,9 @@ func (h *RoleHandler) UpdateRolePermissions(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	if err := h.store.UpdateRolePermissions(id, req.PermissionIDs); err != nil {
+	if err := h.store.UpdateRolePermissions(id, orgID, req.PermissionIDs); err != nil {
 		log.Error().Err(err).Msg("Failed to update role permissions")
-		http.Error(w, "Failed to update role permissions", http.StatusInternalServerError)
+		http.Error(w, "Failed to update role permissions (cannot modify system or other org roles)", http.StatusForbidden)
 		return
 	}
 

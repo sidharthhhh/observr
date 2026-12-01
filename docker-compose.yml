@@ -1,139 +1,162 @@
-version: '3.8'
-
 services:
-  # ClickHouse - Columnar database for metrics storage
+  # ClickHouse - Columnar OLAP database for metrics storage
   clickhouse:
     image: clickhouse/clickhouse-server:23.8
     container_name: observer-clickhouse
     ports:
-      - "8123:8123" # HTTP interface
-      - "9000:9000" # Native protocol
+      - "${CLICKHOUSE_HTTP_PORT:-8123}:8123"
+      - "${CLICKHOUSE_NATIVE_PORT:-9000}:9000"
     volumes:
       - clickhouse-data:/var/lib/clickhouse
-      - ./backend/migrations/clickhouse:/docker-entrypoint-initdb.d
+      - ./backend/migrations/clickhouse:/docker-entrypoint-initdb.d:ro
     environment:
-      CLICKHOUSE_DB: observer
-      CLICKHOUSE_USER: observer
-      CLICKHOUSE_PASSWORD: observer123
+      CLICKHOUSE_DB: ${CLICKHOUSE_DATABASE:-observer}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-observer}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-observer123}
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
     networks:
       - observer-network
     healthcheck:
-      test: [ "CMD", "clickhouse-client", "--query", "SELECT 1" ]
+      test: ["CMD-SHELL", "clickhouse-client --user \"${CLICKHOUSE_USER:-observer}\" --password \"${CLICKHOUSE_PASSWORD:-observer123}\" --database \"${CLICKHOUSE_DATABASE:-observer}\" --query \"SELECT 1\""]
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
-  # Redis - Queue layer using Redis Streams
+  # Redis - Message queue (Streams) and API key cache
   redis:
     image: redis:7-alpine
     container_name: observer-redis
     ports:
-      - "6379:6379"
+      - "${REDIS_PORT:-6379}:6379"
     volumes:
       - redis-data:/data
     command: redis-server --appendonly yes
     networks:
       - observer-network
     healthcheck:
-      test: [ "CMD", "redis-cli", "ping" ]
+      test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
-  # PostgreSQL - Auth database for RBAC
+  # PostgreSQL - Auth, RBAC, and metric archives
   postgres:
     image: postgres:15-alpine
     container_name: observer-postgres
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - ./backend/migrations/postgres:/docker-entrypoint-initdb.d
+      - ./backend/migrations/postgres:/docker-entrypoint-initdb.d:ro
     environment:
-      POSTGRES_DB: observer_auth
-      POSTGRES_USER: observer
-      POSTGRES_PASSWORD: observer123
+      POSTGRES_DB: ${POSTGRES_DB:-observer_auth}
+      POSTGRES_USER: ${POSTGRES_USER:-observer}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-observer123}
     networks:
       - observer-network
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U observer" ]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-observer} -d ${POSTGRES_DB:-observer_auth}"]
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
-  # Ingestion Service - API for receiving metrics from agents
+  # Ingestion Service - High-throughput metrics API
   ingestion-service:
     build:
       context: ./backend
       dockerfile: ./ingestion-service/Dockerfile
     container_name: observer-ingestion
     ports:
-      - "8080:8080"
+      - "${INGESTION_SERVER_PORT:-8080}:8080"
     environment:
-      - SERVER_PORT=8080
-      - REDIS_URL=redis://redis:6379
-      - REDIS_STREAM_NAME=observer_telemetry
-      - LOG_LEVEL=info
-      - API_KEY_CACHE_TTL=300
-      - POSTGRES_URL=postgres://observer:observer123@postgres:5432/observer_auth?sslmode=disable
+      SERVER_PORT: 8080
+      REDIS_URL: redis://redis:6379
+      REDIS_STREAM_NAME: ${REDIS_STREAM_NAME:-observer_telemetry}
+      LOG_LEVEL: ${INGESTION_LOG_LEVEL:-info}
+      API_KEY_CACHE_TTL: ${API_KEY_CACHE_TTL:-300}
+      POSTGRES_URL: postgres://${POSTGRES_USER:-observer}:${POSTGRES_PASSWORD:-observer123}@postgres:5432/${POSTGRES_DB:-observer_auth}?sslmode=disable
+      CLICKHOUSE_URL: clickhouse:9000
+      CLICKHOUSE_DATABASE: ${CLICKHOUSE_DATABASE:-observer}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-observer}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-observer123}
     depends_on:
       redis:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
     networks:
       - observer-network
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     restart: unless-stopped
 
-  # Worker Service - Consumes events and writes to ClickHouse
+  # Worker Service - Consumes Redis Streams and writes batches to ClickHouse + Postgres
   worker-service:
     build:
       context: ./backend
       dockerfile: ./worker-service/Dockerfile
     container_name: observer-worker
     environment:
-      - REDIS_URL=redis://redis:6379
-      - REDIS_STREAM_NAME=observer_telemetry
-      - REDIS_CONSUMER_GROUP=observer_workers_v2
-      - CLICKHOUSE_URL=clickhouse:9000
-      - CLICKHOUSE_DATABASE=observer
-      - CLICKHOUSE_USER=observer
-      - CLICKHOUSE_PASSWORD=observer123
-      - BATCH_SIZE=2000
-      - FLUSH_INTERVAL_MS=1000
-      - WORKER_COUNT=4
-      - LOG_LEVEL=info
+      REDIS_URL: redis://redis:6379
+      REDIS_STREAM_NAME: ${REDIS_STREAM_NAME:-observer_telemetry}
+      REDIS_CONSUMER_GROUP: ${REDIS_CONSUMER_GROUP:-observer_workers_v2}
+      CLICKHOUSE_URL: clickhouse:9000
+      CLICKHOUSE_DATABASE: ${CLICKHOUSE_DATABASE:-observer}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-observer}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-observer123}
+      BATCH_SIZE: ${WORKER_BATCH_SIZE:-2000}
+      FLUSH_INTERVAL_MS: ${WORKER_FLUSH_INTERVAL_MS:-1000}
+      WORKER_COUNT: ${WORKER_COUNT:-4}
+      LOG_LEVEL: ${WORKER_LOG_LEVEL:-info}
+      POSTGRES_URL: postgres://${POSTGRES_USER:-observer}:${POSTGRES_PASSWORD:-observer123}@postgres:5432/${POSTGRES_DB:-observer_auth}?sslmode=disable
     depends_on:
       redis:
         condition: service_healthy
       clickhouse:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
     networks:
       - observer-network
     restart: unless-stopped
 
-  # Query Service - API for dashboard queries
+  # Query Service - Dashboard REST API, Auth & RBAC (auto-migrates Postgres on startup)
   query-service:
     build:
       context: .
       dockerfile: ./backend/query-service/Dockerfile
     container_name: observer-query
     ports:
-      - "8081:8081"
+      - "${QUERY_SERVER_PORT:-8081}:8081"
     environment:
-      - SERVER_PORT=8081
-      - CLICKHOUSE_URL=clickhouse:9000
-      - CLICKHOUSE_DATABASE=observer
-      - CLICKHOUSE_USER=observer
-      - CLICKHOUSE_PASSWORD=observer123
-      - REDIS_URL=redis://redis:6379
-      - CACHE_TTL_SECONDS=60
-      - CLICKHOUSE_MAX_OPEN_CONNS=50
-      - CLICKHOUSE_MAX_OPEN_CONNS=50
-      - LOG_LEVEL=info
-      - GO_ENV=production
-      - OBSERVER_SERVICE_NAME=query-service
-      - POSTGRES_URL=postgres://observer:observer123@postgres:5432/observer_auth?sslmode=disable
-      - JWT_SECRET=change-this-secret-in-production-use-env-file
+      SERVER_PORT: 8081
+      CLICKHOUSE_URL: clickhouse:9000
+      CLICKHOUSE_DATABASE: ${CLICKHOUSE_DATABASE:-observer}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-observer}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-observer123}
+      CLICKHOUSE_MAX_OPEN_CONNS: ${CLICKHOUSE_MAX_OPEN_CONNS:-50}
+      REDIS_URL: redis://redis:6379
+      CACHE_TTL_SECONDS: ${QUERY_CACHE_TTL_SECONDS:-60}
+      LOG_LEVEL: ${QUERY_LOG_LEVEL:-info}
+      GO_ENV: ${GO_ENV:-production}
+      AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
+      JWT_SECRET: ${JWT_SECRET:-change_this_to_a_32_byte_random_secret_in_production}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      OBSERVER_INGEST_URL: http://ingestion-service:8080
+      OBSERVER_API_KEY: ${OBSERVER_API_KEY:-}
+      POSTGRES_URL: postgres://${POSTGRES_USER:-observer}:${POSTGRES_PASSWORD:-observer123}@postgres:5432/${POSTGRES_DB:-observer_auth}?sslmode=disable
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-noreply@observr.local}
     depends_on:
       clickhouse:
         condition: service_healthy
@@ -143,42 +166,35 @@ services:
         condition: service_healthy
     networks:
       - observer-network
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     restart: unless-stopped
 
-  # Frontend Dashboard - React application
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: observer-frontend
-    ports:
-      - "3000:3000"
-    environment:
-      - VITE_API_URL=http://localhost:8081
-      - PROXY_TARGET=http://query-service:8081
-      - ALERT_SERVICE_URL=http://alert-service:8082
-    depends_on:
-      - query-service
-    networks:
-      - observer-network
-    restart: unless-stopped
-
-  # Alert Service - Manages rules and sends notifications
+  # Alert Service - Evaluates alert rules against ClickHouse and sends notifications
   alert-service:
     build:
       context: ./backend
       dockerfile: ./alert-service/Dockerfile
     container_name: observer-alerts
     ports:
-      - "8082:8082"
+      - "${ALERT_SERVER_PORT:-8082}:8082"
     environment:
-      - SERVER_PORT=8082
-      - CLICKHOUSE_URL=clickhouse:9000
-      - LOG_LEVEL=info
-      - SMTP_HOST=smtp.gmail.com
-      - SMTP_PORT=587
-      - SMTP_USER=swayam1044@gmail.com
-      - SMTP_PASS=xqthvaqxfukbttmq
+      SERVER_PORT: 8082
+      ALERT_DB_PATH: /data/alerts.db
+      JWT_SECRET: ${JWT_SECRET:-change_this_to_a_32_byte_random_secret_in_production}
+      CLICKHOUSE_URL: clickhouse:9000
+      CLICKHOUSE_DATABASE: ${CLICKHOUSE_DATABASE:-observer}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-observer}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-observer123}
+      LOG_LEVEL: ${ALERT_LOG_LEVEL:-info}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
     volumes:
       - alert-data:/data
     depends_on:
@@ -186,6 +202,38 @@ services:
         condition: service_healthy
     networks:
       - observer-network
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8082/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  # Frontend Dashboard - Nginx serving React SPA + reverse proxy to Query & Alert APIs
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: observer-frontend
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    environment:
+      PROXY_TARGET: http://query-service:8081
+      ALERT_SERVICE_URL: http://alert-service:8082
+    depends_on:
+      query-service:
+        condition: service_healthy
+      alert-service:
+        condition: service_healthy
+    networks:
+      - observer-network
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/nginx-health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     restart: unless-stopped
 
 volumes:
@@ -193,7 +241,6 @@ volumes:
   redis-data:
   alert-data:
   postgres-data:
-
 
 networks:
   observer-network:

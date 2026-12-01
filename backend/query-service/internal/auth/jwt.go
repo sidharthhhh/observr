@@ -75,16 +75,20 @@ func ValidateToken(tokenString string) (*models.Claims, error) {
 		}
 
 		// Extract permissions
-		permissionsInterface, ok := claims["permissions"].([]interface{})
-		if !ok {
-			return nil, fmt.Errorf("invalid permissions in token")
-		}
-
-		permissions := make([]string, len(permissionsInterface))
-		for i, p := range permissionsInterface {
-			if perm, ok := p.(string); ok {
-				permissions[i] = perm
+		var permissions []string
+		if claims["permissions"] != nil {
+			permissionsInterface, ok := claims["permissions"].([]interface{})
+			if !ok {
+				return nil, fmt.Errorf("invalid permissions in token")
 			}
+			permissions = make([]string, len(permissionsInterface))
+			for i, p := range permissionsInterface {
+				if perm, ok := p.(string); ok {
+					permissions[i] = perm
+				}
+			}
+		} else {
+			permissions = []string{}
 		}
 
 		return &models.Claims{

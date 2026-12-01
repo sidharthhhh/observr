@@ -46,6 +46,11 @@ func NewRedisConsumer(cfg config.RedisConfig, proc *processor.BatchProcessor) (*
 		processor:     proc,
 	}
 
+	// Acknowledge Redis Stream messages only after BatchProcessor writes them durably
+	proc.SetAckFunc(func(ackCtx context.Context, messageIDs []string) error {
+		return client.XAck(ackCtx, cfg.StreamName, cfg.ConsumerGroup, messageIDs...).Err()
+	})
+
 	// Create consumer group if it doesn't exist
 	if err := consumer.ensureConsumerGroup(ctx); err != nil {
 		log.Warn().Err(err).Msg("Failed to create consumer group (may already exist)")
@@ -119,7 +124,7 @@ func (c *RedisConsumer) readAndProcess(ctx context.Context, consumerName string)
 		return fmt.Errorf("XREADGROUP failed: %w", err)
 	}
 
-	// Process each stream (we only have one)
+	// Process each stream (we only have one); XAck happens inside BatchProcessor after durable write
 	for _, stream := range streams {
 		for _, message := range stream.Messages {
 			if err := c.processMessage(ctx, message); err != nil {
@@ -127,17 +132,7 @@ func (c *RedisConsumer) readAndProcess(ctx context.Context, consumerName string)
 					Err(err).
 					Str("message_id", message.ID).
 					Msg("Failed to process message")
-
-				// TODO: Send to dead letter queue
 				continue
-			}
-
-			// Acknowledge the message
-			if err := c.client.XAck(ctx, c.streamName, c.consumerGroup, message.ID).Err(); err != nil {
-				log.Error().
-					Err(err).
-					Str("message_id", message.ID).
-					Msg("Failed to acknowledge message")
 			}
 		}
 	}
@@ -159,8 +154,8 @@ func (c *RedisConsumer) processMessage(ctx context.Context, msg redis.XMessage) 
 		return fmt.Errorf("failed to unmarshal event: %w", err)
 	}
 
-	// Add to batch processor
-	if err := c.processor.AddEvent(ctx, &event); err != nil {
+	// Add to batch processor with stream message ID for post-write acknowledgement
+	if err := c.processor.AddEventWithID(ctx, &event, msg.ID); err != nil {
 		return fmt.Errorf("failed to add event to processor: %w", err)
 	}
 

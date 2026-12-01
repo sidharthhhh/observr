@@ -267,7 +267,9 @@ func writeSuccessResponse(w http.ResponseWriter, message string, data interface{
 	w.WriteHeader(http.StatusOK)
 
 	response := models.NewSuccessResponse(message, data)
-	json.NewEncoder(w).Encode(response)
+	if err := json.NewEncoder(w).Encode(response); err != nil {
+		log.Error().Err(err).Msg("Failed to encode success response")
+	}
 }
 
 // writeErrorResponse writes a JSON error response
@@ -276,5 +278,7 @@ func writeErrorResponse(w http.ResponseWriter, statusCode int, code, message str
 	w.WriteHeader(statusCode)
 
 	response := models.NewErrorResponse(code, message, "")
-	json.NewEncoder(w).Encode(response)
+	if err := json.NewEncoder(w).Encode(response); err != nil {
+		log.Error().Err(err).Msg("Failed to encode error response")
+	}
 }

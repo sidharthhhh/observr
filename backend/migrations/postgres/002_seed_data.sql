@@ -24,19 +24,24 @@ INSERT INTO permissions (name, description, tier) VALUES
     ('manage_settings', 'Modify organization settings', NULL)
 ON CONFLICT (name) DO NOTHING;
 
--- Insert default roles
-INSERT INTO roles (name, description, is_system) VALUES
+-- Insert default roles (idempotent both before and after 005_production_schema_fixes.sql)
+INSERT INTO roles (name, description, is_system)
+SELECT v.name, v.description, v.is_system
+FROM (VALUES
     ('admin', 'Full access to all features and settings', TRUE),
     ('user', 'Standard user with ability to manage alerts and view data', TRUE),
     ('viewer', 'Read-only access to metrics, logs, and traces', TRUE)
-ON CONFLICT (name) DO NOTHING;
+) AS v(name, description, is_system)
+WHERE NOT EXISTS (
+    SELECT 1 FROM roles r WHERE r.name = v.name AND r.is_system = TRUE
+);
 
 -- Assign permissions to admin role (all permissions)
 INSERT INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id
 FROM roles r
 CROSS JOIN permissions p
-WHERE r.name = 'admin'
+WHERE r.name = 'admin' AND r.is_system = TRUE
 ON CONFLICT DO NOTHING;
 
 -- Assign permissions to user role
@@ -44,7 +49,7 @@ INSERT INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id
 FROM roles r
 CROSS JOIN permissions p
-WHERE r.name = 'user'
+WHERE r.name = 'user' AND r.is_system = TRUE
 AND p.name IN (
     'view_metrics',
     'view_traces',
@@ -60,7 +65,7 @@ INSERT INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id
 FROM roles r
 CROSS JOIN permissions p
-WHERE r.name = 'viewer'
+WHERE r.name = 'viewer' AND r.is_system = TRUE
 AND p.name IN (
     'view_metrics',
     'view_traces',

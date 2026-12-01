@@ -16,6 +16,7 @@ import (
 	"github.com/observer/backend/query-service/internal/email"
 	"github.com/observer/backend/query-service/internal/query"
 	"github.com/observer/backend/query-service/internal/storage"
+	"github.com/observer/backend/query-service/migrations"
 	"github.com/observer/backend/shared/config"
 	"github.com/observer/go-sdk/observer"
 	"github.com/rs/zerolog"
@@ -50,8 +51,16 @@ func main() {
 	// Set log level
 	setLogLevel(cfg.Logging.Level)
 
-	// Initialize ClickHouse reader
-	chReader, err := storage.NewClickHouseReader(cfg.ClickHouse)
+	// Initialize ClickHouse reader (with brief startup retry for container ordering)
+	var chReader *storage.ClickHouseReader
+	for attempt := 1; attempt <= 10; attempt++ {
+		chReader, err = storage.NewClickHouseReader(cfg.ClickHouse)
+		if err == nil {
+			break
+		}
+		log.Warn().Err(err).Int("attempt", attempt).Msg("Waiting for ClickHouse reader...")
+		time.Sleep(2 * time.Second)
+	}
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to initialize ClickHouse reader")
 	}
@@ -73,12 +82,16 @@ func main() {
 	if apiKey == "" {
 		apiKey = "dev-key"
 	}
+	env := os.Getenv("GO_ENV")
+	if env == "" {
+		env = "production"
+	}
 
 	obs, err := observer.New(observer.Config{
 		IngestURL:     ingestURL,
 		APIKey:        apiKey,
 		ServiceName:   "query-service",
-		Environment:   os.Getenv("GO_ENV"),
+		Environment:   env,
 		BufferSize:    1000,
 		FlushInterval: 1 * time.Second,
 		Enabled:       true,
@@ -93,37 +106,43 @@ func main() {
 	jwtSecret := os.Getenv("JWT_SECRET")
 	if jwtSecret == "" {
 		jwtSecret = "default-secret-change-in-production"
-		log.Warn().Msg("Using default JWT secret - CHANGE IN PRODUCTION")
+		log.Warn().Msg("JWT_SECRET not set, using insecure default - SET JWT_SECRET IN PRODUCTION")
 	}
 	auth.InitJWT(jwtSecret)
 
-	// Initialize PostgreSQL auth store
+	// Initialize PostgreSQL auth store (with brief startup retry for container ordering)
 	postgresURL := os.Getenv("POSTGRES_URL")
 	if postgresURL == "" {
-		postgresURL = "postgres://observer:observer123@localhost:5432/observer_auth?sslmode=disable"
-		log.Warn().Msg("POSTGRES_URL not set, using default")
+		postgresURL = cfg.Postgres.URL
+		log.Warn().Msg("POSTGRES_URL not set, using config default")
 	}
 
-	authStore, err := authstore.NewStore(postgresURL)
-	if err != nil {
-		log.Error().Err(err).Msg("Failed to initialize auth store")
-		// For now, don't fail - allow service to start without auth
-		// In production, you might want to fail here
-	} else {
-		log.Info().Msg("PostgreSQL auth store initialized")
-	}
-	defer func() {
-		if authStore != nil {
-			authStore.Close()
+	var authStore *authstore.Store
+	for attempt := 1; attempt <= 10; attempt++ {
+		authStore, err = authstore.NewStore(postgresURL)
+		if err == nil {
+			break
 		}
-	}()
+		log.Warn().Err(err).Int("attempt", attempt).Msg("Waiting for PostgreSQL auth store...")
+		time.Sleep(2 * time.Second)
+	}
+	if err != nil {
+		log.Fatal().Err(err).Msg("Failed to initialize PostgreSQL auth store")
+	}
+	defer authStore.Close()
+	log.Info().Msg("PostgreSQL auth store initialized")
+
+	// Run automatic database migrations unless explicitly disabled
+	if os.Getenv("AUTO_MIGRATE") != "false" {
+		if err := authStore.RunMigrations(migrations.PostgresMigrations); err != nil {
+			log.Fatal().Err(err).Msg("Failed to run automatic PostgreSQL migrations")
+		}
+		log.Info().Msg("PostgreSQL schema migrations verified")
+	}
 
 	// Initialize admin store (uses same DB connection pool)
-	var adminStore *admin.Store
-	if authStore != nil {
-		adminStore = admin.NewStore(authStore.DB())
-		log.Info().Msg("Admin store initialized")
-	}
+	adminStore := admin.NewStore(authStore.DB())
+	log.Info().Msg("Admin store initialized")
 
 	// Initialize Email Service
 	smtpHost := os.Getenv("SMTP_HOST")

@@ -50,7 +50,6 @@ func (m *AuthMiddleware) Middleware(next http.Handler) http.Handler {
 
 		if orgID == 0 {
 			log.Warn().
-				Str("api_key", apiKey).
 				Str("path", r.URL.Path).
 				Msg("Invalid API key")
 
