@@ -55,11 +55,13 @@ htmlcov/
 *~
 .DS_Store
 
-# Environment files
+# Environment & token files
 .env
 .env.local
 .env.*.local
 *.env
+.npmrc
+**/.npmrc
 
 # Docker
 *.log

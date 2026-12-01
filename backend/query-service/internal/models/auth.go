@@ -38,11 +38,12 @@ type User struct {
 
 // Role represents a role in the RBAC system
 type Role struct {
-	ID          int          `json:"id"`
-	Name        string       `json:"name"`
-	Description string       `json:"description"`
-	IsSystem    bool         `json:"is_system"`
-	Permissions []Permission `json:"permissions,omitempty"`
+	ID             int          `json:"id"`
+	OrganizationID *int         `json:"organization_id,omitempty"`
+	Name           string       `json:"name"`
+	Description    string       `json:"description"`
+	IsSystem       bool         `json:"is_system"`
+	Permissions    []Permission `json:"permissions,omitempty"`
 }
 
 // Permission represents a permission in the RBAC system

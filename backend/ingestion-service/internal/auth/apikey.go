@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"os"
 	"strconv"
 	"time"
 
@@ -23,10 +24,17 @@ type APIKeyAuthenticator struct {
 
 // NewAPIKeyAuthenticator creates a new API key authenticator
 func NewAPIKeyAuthenticator(redisClient *redis.Client, db *sql.DB, cfg *config.Config) *APIKeyAuthenticator {
+	ttl := 5 * time.Minute
+	if ttlStr := os.Getenv("API_KEY_CACHE_TTL"); ttlStr != "" {
+		if seconds, err := strconv.Atoi(ttlStr); err == nil && seconds > 0 {
+			ttl = time.Duration(seconds) * time.Second
+		}
+	}
+
 	return &APIKeyAuthenticator{
 		redisClient: redisClient,
 		db:          db,
-		cacheTTL:    5 * time.Minute, // Cache API keys for 5 minutes
+		cacheTTL:    ttl,
 	}
 }
 
@@ -60,8 +68,8 @@ func (a *APIKeyAuthenticator) ValidateAPIKey(ctx context.Context, apiKey string)
 	err = a.db.QueryRowContext(ctx, query, apiKey).Scan(&orgID)
 
 	if err == sql.ErrNoRows {
-		// Invalid API key
-		log.Warn().Str("api_key", apiKey).Msg("Invalid API key")
+		// Invalid API key (never log raw secret)
+		log.Warn().Msg("Invalid API key")
 		return 0, nil
 	} else if err != nil {
 		log.Error().Err(err).Msg("Database error during API key validation")

@@ -157,7 +157,7 @@ func (h *AdminOrganizationHandler) UpdateOrganizationStatus(w http.ResponseWrite
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(map[string]string{"status": "updated"})
 }

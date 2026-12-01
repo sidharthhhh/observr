@@ -37,6 +37,6 @@ CREATE TABLE IF NOT EXISTS metric_archives (
 );
 
 -- Indexes for optimize lookups and time-range queries
-CREATE INDEX idx_archives_org_time ON metric_archives(organization_id, event_timestamp DESC);
-CREATE INDEX idx_archives_service ON metric_archives(service_name);
-CREATE INDEX idx_archives_error ON metric_archives(is_error) WHERE is_error = TRUE;
+CREATE INDEX IF NOT EXISTS idx_archives_org_time ON metric_archives(organization_id, event_timestamp DESC);
+CREATE INDEX IF NOT EXISTS idx_archives_service ON metric_archives(service_name);
+CREATE INDEX IF NOT EXISTS idx_archives_error ON metric_archives(is_error) WHERE is_error = TRUE;

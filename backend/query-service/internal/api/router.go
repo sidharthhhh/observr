@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -41,7 +42,18 @@ func NewRouter(executor *query.Executor, obs *observer.Client, authStore *authst
 		"query-service",
 		"1.0.0",
 		func() bool {
-			// TODO: Add actual health check for database connection
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			if executor != nil {
+				if err := executor.Ping(ctx); err != nil {
+					return false
+				}
+			}
+			if authStore != nil {
+				if err := authStore.DB().PingContext(ctx); err != nil {
+					return false
+				}
+			}
 			return true
 		},
 	)
@@ -154,27 +166,27 @@ func NewRouter(executor *query.Executor, obs *observer.Client, authStore *authst
 
 		// Overview metrics
 		overviewHandler := handlers.NewOverviewHandler(executor)
-		r.Get("/overview", overviewHandler.Handle)
+		r.With(rbac.RequirePermission("view_metrics")).Get("/overview", overviewHandler.Handle)
 
 		seriesHandler := handlers.NewSeriesHandler(executor)
-		r.Get("/overview/series", seriesHandler.Handle)
+		r.With(rbac.RequirePermission("view_metrics")).Get("/overview/series", seriesHandler.Handle)
 
 		// Services metrics
 		servicesHandler := handlers.NewServicesHandler(executor)
-		r.Get("/services", servicesHandler.Handle)
+		r.With(rbac.RequirePermission("view_services")).Get("/services", servicesHandler.Handle)
 
 		// Routes metrics
 		routesHandler := handlers.NewRoutesHandler(executor)
-		r.Get("/routes", routesHandler.Handle)
+		r.With(rbac.RequirePermission("view_metrics")).Get("/routes", routesHandler.Handle)
 
 		// Slow routes
 		slowRoutesHandler := handlers.NewSlowRoutesHandler(executor)
-		r.Get("/slow-routes", slowRoutesHandler.Handle)
+		r.With(rbac.RequirePermission("view_metrics")).Get("/slow-routes", slowRoutesHandler.Handle)
 
 		// Active Services Monitor
 		servicesMonitorHandler := handlers.NewServicesMonitorHandler(executor)
-		r.Get("/services/status", servicesMonitorHandler.HandleStatus)
-		r.Get("/services/{name}/details", servicesMonitorHandler.HandleDetails)
+		r.With(rbac.RequirePermission("view_services")).Get("/services/status", servicesMonitorHandler.HandleStatus)
+		r.With(rbac.RequirePermission("view_services")).Get("/services/{name}/details", servicesMonitorHandler.HandleDetails)
 	})
 
 	return r

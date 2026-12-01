@@ -6,6 +6,7 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import { useTimeRangeStore } from '@/stores/timeRangeStore';
+import { useUIStore } from '@/stores/uiStore';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { TableRowSkeleton } from '@/components/ui/Skeleton';
@@ -13,11 +14,12 @@ import { AlertTriangle } from 'lucide-react';
 
 export function SlowAPIsView() {
     const { start, end } = useTimeRangeStore();
+    const { autoRefresh, refreshInterval } = useUIStore();
 
     const { data, isLoading, error } = useQuery({
         queryKey: ['slow-routes', start, end],
         queryFn: () => api.getSlowRoutes({ start, end }, 20),
-        refetchInterval: 30000,
+        refetchInterval: autoRefresh ? refreshInterval * 1000 : false,
     });
 
     if (error) {

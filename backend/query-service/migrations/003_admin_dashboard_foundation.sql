@@ -10,8 +10,8 @@ CREATE TABLE IF NOT EXISTS admin_users (
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX idx_admin_users_user_id ON admin_users(user_id);
-CREATE INDEX idx_admin_users_super_admin ON admin_users(is_super_admin);
+CREATE INDEX IF NOT EXISTS idx_admin_users_user_id ON admin_users(user_id);
+CREATE INDEX IF NOT EXISTS idx_admin_users_super_admin ON admin_users(is_super_admin);
 
 -- Create organization resources tracking table
 CREATE TABLE IF NOT EXISTS organization_resources (
@@ -23,8 +23,8 @@ CREATE TABLE IF NOT EXISTS organization_resources (
     UNIQUE(organization_id, resource_type)
 );
 
-CREATE INDEX idx_org_resources_org_id ON organization_resources(organization_id);
-CREATE INDEX idx_org_resources_type ON organization_resources(resource_type);
+CREATE INDEX IF NOT EXISTS idx_org_resources_org_id ON organization_resources(organization_id);
+CREATE INDEX IF NOT EXISTS idx_org_resources_type ON organization_resources(resource_type);
 
 -- Create organization features table
 CREATE TABLE IF NOT EXISTS organization_features (
@@ -39,8 +39,8 @@ CREATE TABLE IF NOT EXISTS organization_features (
     UNIQUE(organization_id, feature_name)
 );
 
-CREATE INDEX idx_org_features_org_id ON organization_features(organization_id);
-CREATE INDEX idx_org_features_enabled ON organization_features(enabled);
+CREATE INDEX IF NOT EXISTS idx_org_features_org_id ON organization_features(organization_id);
+CREATE INDEX IF NOT EXISTS idx_org_features_enabled ON organization_features(enabled);
 
 -- Add new columns to organizations table
 ALTER TABLE organizations ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'active';
@@ -48,18 +48,21 @@ ALTER TABLE organizations ADD COLUMN IF NOT EXISTS max_users INTEGER DEFAULT 50;
 ALTER TABLE organizations ADD COLUMN IF NOT EXISTS created_by INTEGER REFERENCES users(id);
 
 -- Create trigger for organization_features updated_at
+DROP TRIGGER IF EXISTS update_organization_features_updated_at ON organization_features;
 CREATE TRIGGER update_organization_features_updated_at BEFORE UPDATE ON organization_features
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
 -- Create trigger for admin_users updated_at
+DROP TRIGGER IF EXISTS update_admin_users_updated_at ON admin_users;
 CREATE TRIGGER update_admin_users_updated_at BEFORE UPDATE ON admin_users
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
--- Seed admin user: Make first user of first organization a super admin
+-- Seed admin user: Make first user of first organization a super admin (only if users exist)
 INSERT INTO admin_users (user_id, is_super_admin)
 SELECT MIN(id), TRUE
 FROM users
 WHERE organization_id = (SELECT MIN(id) FROM organizations)
+HAVING MIN(id) IS NOT NULL
 ON CONFLICT (user_id) DO NOTHING;
 
 -- Seed default features for each organization

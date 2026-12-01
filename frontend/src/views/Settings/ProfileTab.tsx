@@ -46,8 +46,15 @@ export const ProfileTab: React.FC = () => {
             });
 
             if (!response.ok) {
-                const error = await response.json();
-                throw new Error(error.error || 'Failed to update password');
+                const text = await response.text();
+                let message = text || 'Failed to update password';
+                try {
+                    const parsed = JSON.parse(text);
+                    message = parsed.error || parsed.message || message;
+                } catch {
+                    // backend http.Error returns plain text
+                }
+                throw new Error(message);
             }
 
             toast.success('Password updated successfully');

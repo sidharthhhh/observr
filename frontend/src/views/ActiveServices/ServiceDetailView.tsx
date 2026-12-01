@@ -82,7 +82,7 @@ export function ServiceDetailView({ serviceName, onBack }: ServiceDetailViewProp
                             <h3 className="tracking-tight text-sm font-medium text-muted-foreground">Total Requests</h3>
                         </div>
                         <div className="text-3xl font-bold mt-2">{detail.request_count.toLocaleString()}</div>
-                        <p className="text-xs text-muted-foreground mt-1">+12% from last hour</p>
+                        <p className="text-xs text-muted-foreground mt-1">Selected time window</p>
                     </div>
                     <Zap className="absolute -right-4 -bottom-4 h-32 w-32 text-yellow-500/10 rotate-12" />
                 </div>

@@ -27,9 +27,11 @@ func CORSMiddleware(config CORSConfig) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			// Set CORS headers
-			origin := "*"
-			if len(config.AllowedOrigins) > 0 && config.AllowedOrigins[0] != "*" {
-				// For specific origins, echo back the request origin if allowed
+			origin := ""
+			if len(config.AllowedOrigins) > 0 && config.AllowedOrigins[0] == "*" {
+				origin = "*"
+			} else if len(config.AllowedOrigins) > 0 {
+				// For specific origins, echo back the request origin only if allowed
 				requestOrigin := r.Header.Get("Origin")
 				for _, allowedOrigin := range config.AllowedOrigins {
 					if allowedOrigin == requestOrigin {
@@ -39,7 +41,9 @@ func CORSMiddleware(config CORSConfig) func(http.Handler) http.Handler {
 				}
 			}
 
-			w.Header().Set("Access-Control-Allow-Origin", origin)
+			if origin != "" {
+				w.Header().Set("Access-Control-Allow-Origin", origin)
+			}
 			w.Header().Set("Access-Control-Allow-Methods", joinStrings(config.AllowedMethods, ", "))
 			w.Header().Set("Access-Control-Allow-Headers", joinStrings(config.AllowedHeaders, ", "))
 

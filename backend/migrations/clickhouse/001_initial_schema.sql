@@ -38,10 +38,10 @@ SETTINGS index_granularity = 8192
 COMMENT 'Raw API request metrics with 7-day retention';
 
 -- Create index for faster queries on status codes
-ALTER TABLE api_metrics_raw ADD INDEX idx_status_code (http_status_code) TYPE minmax GRANULARITY 4;
+ALTER TABLE api_metrics_raw ADD INDEX IF NOT EXISTS idx_status_code (http_status_code) TYPE minmax GRANULARITY 4;
 
 -- Create index for error filtering
-ALTER TABLE api_metrics_raw ADD INDEX idx_is_error (is_error) TYPE set(2) GRANULARITY 4;
+ALTER TABLE api_metrics_raw ADD INDEX IF NOT EXISTS idx_is_error (is_error) TYPE set(2) GRANULARITY 4;
 
 -- API Keys Table
 -- Stores valid API keys for agent authentication
@@ -54,8 +54,4 @@ CREATE TABLE IF NOT EXISTS api_keys (
 )
 ENGINE = ReplacingMergeTree(last_used_at)
 ORDER BY api_key
-COMMENT 'Valid API keys for agent authentication';
-
--- Insert default API key for development
-INSERT INTO api_keys (api_key, service_name, is_active) 
-VALUES ('dev_api_key_insecure_change_in_production', 'default', true);
+COMMENT 'Legacy API keys table (active API keys are stored in PostgreSQL organizations.api_key)';

@@ -21,6 +21,11 @@ func NewExecutor(reader *storage.ClickHouseReader) *Executor {
 	}
 }
 
+// Ping checks ClickHouse connectivity
+func (e *Executor) Ping(ctx context.Context) error {
+	return e.reader.Ping(ctx)
+}
+
 // TimeRange represents a time range for queries
 type TimeRange struct {
 	Start time.Time
@@ -44,10 +49,10 @@ func (e *Executor) GetOverview(ctx context.Context, organizationID int, timeRang
 		SELECT
 			count() AS total_requests,
 			countIf(is_error) AS error_count,
-			countIf(is_error) / count() AS error_rate,
-			avg(latency_ms) AS avg_latency_ms,
-			quantile(0.95)(latency_ms) AS p95_latency_ms,
-			quantile(0.99)(latency_ms) AS p99_latency_ms
+			if(count() = 0, 0.0, countIf(is_error) / count()) AS error_rate,
+			if(count() = 0, 0.0, avg(latency_ms)) AS avg_latency_ms,
+			if(count() = 0, 0.0, quantile(0.95)(latency_ms)) AS p95_latency_ms,
+			if(count() = 0, 0.0, quantile(0.99)(latency_ms)) AS p99_latency_ms
 		FROM api_metrics_raw
 		WHERE organization_id = ? AND timestamp BETWEEN ? AND ?
 	`
@@ -424,8 +429,8 @@ func (e *Executor) GetServiceDetail(ctx context.Context, organizationID int, ser
 	statsQuery := `
 		SELECT
 			count() AS request_count,
-			countIf(is_error) / count() AS error_rate,
-			avg(latency_ms) AS avg_latency_ms
+			if(count() = 0, 0.0, countIf(is_error) / count()) AS error_rate,
+			if(count() = 0, 0.0, avg(latency_ms)) AS avg_latency_ms
 		FROM api_metrics_raw
 		WHERE organization_id = ? AND service = ? AND timestamp BETWEEN ? AND ?
 	`

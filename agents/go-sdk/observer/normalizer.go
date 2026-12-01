@@ -7,7 +7,11 @@ import (
 
 // Normalizer normalizes HTTP routes to prevent high cardinality
 type Normalizer struct {
-	patterns []*normalizationPattern
+	emailRegex   *regexp.Regexp
+	uuidRegex    *regexp.Regexp
+	numericRegex *regexp.Regexp
+	hexRegex     *regexp.Regexp
+	patterns     []*normalizationPattern
 }
 
 type normalizationPattern struct {
@@ -18,46 +22,26 @@ type normalizationPattern struct {
 // NewNormalizer creates a new route normalizer
 func NewNormalizer() *Normalizer {
 	return &Normalizer{
-		patterns: []*normalizationPattern{
-			// UUID patterns: /users/550e8400-e29b-41d4-a716-446655440000 -> /users/:id
-			{
-				regex:       regexp.MustCompile(`/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`),
-				replacement: "/:id",
-			},
-			// Numeric IDs: /users/12345 -> /users/:id
-			{
-				regex:       regexp.MustCompile(`/\d+`),
-				replacement: "/:id",
-			},
-			// Hex IDs: /posts/5f8a7b2c3d -> /posts/:id
-			{
-				regex:       regexp.MustCompile(`/[0-9a-f]{8,}`),
-				replacement: "/:id",
-			},
-			// Email addresses: /users/john@example.com -> /users/:email
-			{
-				regex:       regexp.MustCompile(`/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}`),
-				replacement: "/:email",
-			},
-		},
+		emailRegex:   regexp.MustCompile(`^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`),
+		uuidRegex:    regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`),
+		numericRegex: regexp.MustCompile(`^\d+$`),
+		hexRegex:     regexp.MustCompile(`^[0-9a-fA-F]{8,}$`),
 	}
 }
 
 // Normalize normalizes a route path
 func (n *Normalizer) Normalize(route string) string {
-	// Remove query parameters
+	// Remove query parameters and fragments
 	if idx := strings.Index(route, "?"); idx != -1 {
 		route = route[:idx]
 	}
-
-	// Remove fragments
 	if idx := strings.Index(route, "#"); idx != -1 {
 		route = route[:idx]
 	}
 
-	// Apply normalization patterns
-	for _, pattern := range n.patterns {
-		route = pattern.regex.ReplaceAllString(route, pattern.replacement)
+	// Ensure route starts with /
+	if !strings.HasPrefix(route, "/") {
+		route = "/" + route
 	}
 
 	// Remove trailing slash (except for root)
@@ -65,9 +49,24 @@ func (n *Normalizer) Normalize(route string) string {
 		route = strings.TrimSuffix(route, "/")
 	}
 
-	// Ensure route starts with /
-	if !strings.HasPrefix(route, "/") {
-		route = "/" + route
+	// Normalize segment-by-segment to avoid partial matches (e.g., hex starting with digits)
+	segments := strings.Split(route, "/")
+	for i, seg := range segments {
+		if seg == "" {
+			continue
+		}
+		switch {
+		case n.emailRegex.MatchString(seg):
+			segments[i] = ":email"
+		case n.uuidRegex.MatchString(seg), n.numericRegex.MatchString(seg), n.hexRegex.MatchString(seg):
+			segments[i] = ":id"
+		}
+	}
+	route = strings.Join(segments, "/")
+
+	// Apply any custom normalization patterns
+	for _, pattern := range n.patterns {
+		route = pattern.regex.ReplaceAllString(route, pattern.replacement)
 	}
 
 	return route

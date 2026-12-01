@@ -1,0 +1,7 @@
+*.exe
+*.log
+*.test
+*.out
+tmp
+temp
+.env

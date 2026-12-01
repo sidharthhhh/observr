@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { OrganizationTab } from './OrganizationTab';
 import { ProfileTab } from './ProfileTab';
 import { UsersTab } from './UsersTab';
+import { RolesTab } from './RolesTab';
 import { useAuthStore } from '../../stores/authStore';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 
 export const Settings: React.FC = () => {
     const { user, hasPermission } = useAuthStore();
-    const [activeTab, setActiveTab] = useState<'organization' | 'profile' | 'users'>('profile');
+    const [activeTab, setActiveTab] = useState<'organization' | 'profile' | 'users' | 'roles'>('profile');
     const canManageUsers = hasPermission('manage_users');
 
     return (
@@ -47,6 +48,19 @@ export const Settings: React.FC = () => {
                         </button>
                     )}
 
+                    {canManageUsers && (
+                        <button
+                            className={`px-6 py-3 bg-transparent border-0 font-medium text-sm cursor-pointer border-b-[3px] -mb-[2px] transition-all duration-200 
+                            ${activeTab === 'roles'
+                                    ? 'text-primary border-primary'
+                                    : 'text-gray-500 dark:text-gray-400 border-transparent hover:text-gray-900 dark:hover:text-white'
+                                }`}
+                            onClick={() => setActiveTab('roles')}
+                        >
+                            Roles
+                        </button>
+                    )}
+
                     <button
                         className={`px-6 py-3 bg-transparent border-0 font-medium text-sm cursor-pointer border-b-[3px] -mb-[2px] transition-all duration-200 
                         ${activeTab === 'profile'
@@ -62,6 +76,7 @@ export const Settings: React.FC = () => {
                 <div className="bg-white dark:bg-[#1a1a2e] border border-gray-200 dark:border-[#2a2a3e] rounded-xl p-8 shadow-sm dark:shadow-none">
                     {activeTab === 'organization' && (user?.is_platform_admin || canManageUsers) && <OrganizationTab />}
                     {activeTab === 'users' && canManageUsers && <UsersTab />}
+                    {activeTab === 'roles' && canManageUsers && <RolesTab />}
                     {activeTab === 'profile' && <ProfileTab />}
                 </div>
             </div>

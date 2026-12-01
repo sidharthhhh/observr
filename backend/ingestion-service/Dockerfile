@@ -1,45 +1,44 @@
 # Build stage
-FROM golang:1.21-alpine AS builder
-
-# Install build dependencies
-RUN apk add --no-cache git
+FROM golang:1.23-alpine AS builder
 
 WORKDIR /app
 
-# Copy all source code
-COPY . .
+# Copy module manifests first for dependency caching
+COPY shared/go.mod shared/go.sum ./shared/
+COPY ingestion-service/go.mod ingestion-service/go.sum ./ingestion-service/
 
-# First download shared dependencies
 WORKDIR /app/shared
-RUN go mod tidy && go mod download
+RUN go mod download
 
-# Then download and build ingestion service
 WORKDIR /app/ingestion-service
-RUN go mod tidy && go mod download
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o ingestion-service ./cmd/main.go
+RUN go mod download
+
+# Copy source code and build
+WORKDIR /app
+COPY shared ./shared
+COPY ingestion-service ./ingestion-service
+
+WORKDIR /app/ingestion-service
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o ingestion-service ./cmd/main.go
 
 # Final stage
-FROM alpine:latest
+FROM alpine:3.20
 
-# Install ca-certificates for HTTPS
-RUN apk --no-cache add ca-certificates
+RUN apk --no-cache add ca-certificates wget
 
-# Create non-root user
 RUN addgroup -g 1000 observer && \
     adduser -D -u 1000 -G observer observer
 
 WORKDIR /app
 
-# Copy binary from builder
 COPY --from=builder /app/ingestion-service/ingestion-service .
-
-# Change ownership
 RUN chown -R observer:observer /app
 
-# Switch to non-root user
 USER observer
 
 EXPOSE 8080
 
-# Run the binary
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
+    CMD wget -qO- http://127.0.0.1:8080/health || exit 1
+
 CMD ["./ingestion-service"]

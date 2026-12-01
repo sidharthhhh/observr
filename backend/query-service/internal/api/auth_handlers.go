@@ -1,8 +1,6 @@
 package api
 
 import (
-	"crypto/rand"
-	"encoding/base64"
 	"encoding/json"
 	"net/http"
 
@@ -41,9 +39,8 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Tier == "" {
-		req.Tier = "basic" // Default to basic tier
-	}
+	// Self-registration always starts on the basic tier; platform admins manage upgrades
+	req.Tier = "basic"
 
 	// Hash password
 	passwordHash, err := auth.HashPassword(req.Password)
@@ -54,7 +51,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Generate API key
-	apiKey, err := generateAPIKey()
+	apiKey, err := auth.GenerateAPIKey()
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to generate API key")
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
@@ -217,13 +214,4 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(response)
-}
-
-// generateAPIKey generates a random API key
-func generateAPIKey() (string, error) {
-	b := make([]byte, 32)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return base64.URLEncoding.EncodeToString(b), nil
 }
