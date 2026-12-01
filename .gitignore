@@ -59,9 +59,13 @@ htmlcov/
 .env
 .env.local
 .env.*.local
+.env.bak.*
 *.env
 .npmrc
 **/.npmrc
+
+# Backups
+backups/
 
 # Docker
 *.log

@@ -27,35 +27,24 @@ React Dashboard (Nginx :3000)
 
 ---
 
-## Quick Start (Docker Compose)
+## Quick Start (Linux Server / Docker Compose via `Makefile`)
 
-### 1. Configure Environment
+### 1. Bootstrap a Fresh Linux Server (one-time, optional)
 ```bash
-cp .env.example .env
+sudo make server-bootstrap
 ```
-Edit `.env` and replace `JWT_SECRET` (`openssl rand -base64 48`), database passwords, and optional SMTP settings.
+Installs Docker Engine + Compose plugin, configures `vm.overcommit_memory=1` / socket limits, sets up UFW firewall (`22`, `80`, `443` open; DB ports kept internal), and installs `observr.service` systemd auto-start.
 
-### 2. Start the Platform
+### 2. Full Automated Run (`check` → `env` → `build` → `up` → `db-setup` → `smoke-test`)
 ```bash
-docker compose up -d --build
+make run
 ```
-On first boot:
-- PostgreSQL runs all migrations in [backend/migrations/postgres/](file:///c:/Users/Sidharth/Desktop/Observr/backend/migrations/postgres) automatically.
-- ClickHouse runs all migrations in [backend/migrations/clickhouse/](file:///c:/Users/Sidharth/Desktop/Observr/backend/migrations/clickhouse) automatically.
-- `query-service` also runs idempotent embedded PostgreSQL migrations on startup (`AUTO_MIGRATE=true`).
-
-To re-apply or verify database schemas manually at any time:
-- Linux/macOS: `./scripts/setup_databases.sh`
-- Windows: `.\scripts\setup_databases.ps1`
-
-### 3. Verify with End-to-End Smoke Test
+For strict production deployments (rejecting placeholder passwords/secrets in `.env`), configure `.env` (`make env` then edit `FRONTEND_URL` & `SMTP_*`) and run:
 ```bash
-# Linux/macOS
-./scripts/smoke-test.sh
-
-# Windows PowerShell
-.\scripts\smoke-test.ps1
+make deploy
 ```
+
+See `make help` for all operational targets (`make check`, `make db-setup`, `make db-backup`, `make db-restore`, `make db-promote-admin EMAIL=...`, `make rotate-secrets`, `make test`, `make smoke-test`).
 
 ### 4. Access Endpoints
 | Service | URL | Purpose |
