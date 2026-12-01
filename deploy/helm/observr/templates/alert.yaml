@@ -1,0 +1,116 @@
+{{- $fullname := include "observr.fullname" . }}
+{{- $secretName := include "observr.secretName" . }}
+{{- if .Values.alert.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $fullname }}-alert-data
+  labels:
+    {{- include "observr.componentLabels" (dict "root" . "component" "alert-service") | nindent 4 }}
+spec:
+  accessModes: ["ReadWriteOnce"]
+  {{- if .Values.global.storageClass }}
+  storageClassName: {{ .Values.global.storageClass | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.alert.persistence.size }}
+---
+{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-alert-service
+  labels:
+    {{- include "observr.componentLabels" (dict "root" . "component" "alert-service") | nindent 4 }}
+spec:
+  type: {{ .Values.alert.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.alert.service.port }}
+      targetPort: 8082
+  selector:
+    {{- include "observr.componentSelector" (dict "root" . "component" "alert-service") | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}-alert-service
+  labels:
+    {{- include "observr.componentLabels" (dict "root" . "component" "alert-service") | nindent 4 }}
+spec:
+  replicas: {{ .Values.alert.replicas }}
+  {{- if .Values.alert.persistence.enabled }}
+  strategy:
+    type: Recreate
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "observr.componentSelector" (dict "root" . "component" "alert-service") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "observr.componentLabels" (dict "root" . "component" "alert-service") | nindent 8 }}
+    spec:
+      securityContext:
+        fsGroup: 1000
+        runAsUser: 1000
+        runAsGroup: 1000
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: alert-service
+          image: "{{ .Values.alert.image.repository }}:{{ .Values.alert.image.tag }}"
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          ports:
+            - containerPort: 8082
+          envFrom:
+            - configMapRef:
+                name: {{ $fullname }}-config
+          env:
+            - name: SERVER_PORT
+              value: "8082"
+            - name: ALERT_DB_PATH
+              value: /data/alerts.db
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: JWT_SECRET
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: CLICKHOUSE_PASSWORD
+            - name: SMTP_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: SMTP_PASSWORD
+          volumeMounts:
+            - name: alert-data
+              mountPath: /data
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8082
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8082
+            initialDelaySeconds: 15
+            periodSeconds: 15
+          resources:
+            {{- toYaml .Values.alert.resources | nindent 12 }}
+      volumes:
+        - name: alert-data
+          {{- if .Values.alert.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ $fullname }}-alert-data
+          {{- else }}
+          emptyDir: {}
+          {{- end }}

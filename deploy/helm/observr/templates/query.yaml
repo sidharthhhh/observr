@@ -1,0 +1,88 @@
+{{- $fullname := include "observr.fullname" . }}
+{{- $secretName := include "observr.secretName" . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-query-service
+  labels:
+    {{- include "observr.componentLabels" (dict "root" . "component" "query-service") | nindent 4 }}
+spec:
+  type: {{ .Values.query.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.query.service.port }}
+      targetPort: 8081
+  selector:
+    {{- include "observr.componentSelector" (dict "root" . "component" "query-service") | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}-query-service
+  labels:
+    {{- include "observr.componentLabels" (dict "root" . "component" "query-service") | nindent 4 }}
+spec:
+  replicas: {{ .Values.query.replicas }}
+  selector:
+    matchLabels:
+      {{- include "observr.componentSelector" (dict "root" . "component" "query-service") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "observr.componentLabels" (dict "root" . "component" "query-service") | nindent 8 }}
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: query-service
+          image: "{{ .Values.query.image.repository }}:{{ .Values.query.image.tag }}"
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          ports:
+            - containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: {{ $fullname }}-config
+          env:
+            - name: SERVER_PORT
+              value: "8081"
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: JWT_SECRET
+            - name: POSTGRES_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: POSTGRES_URL
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: CLICKHOUSE_PASSWORD
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: SMTP_PASSWORD
+            - name: OBSERVER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: OBSERVER_API_KEY
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8081
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8081
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          resources:
+            {{- toYaml .Values.query.resources | nindent 12 }}

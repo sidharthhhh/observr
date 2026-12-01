@@ -1,0 +1,73 @@
+{{- $fullname := include "observr.fullname" . }}
+{{- $secretName := include "observr.secretName" . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-ingestion-service
+  labels:
+    {{- include "observr.componentLabels" (dict "root" . "component" "ingestion-service") | nindent 4 }}
+spec:
+  type: {{ .Values.ingestion.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.ingestion.service.port }}
+      targetPort: 8080
+  selector:
+    {{- include "observr.componentSelector" (dict "root" . "component" "ingestion-service") | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}-ingestion-service
+  labels:
+    {{- include "observr.componentLabels" (dict "root" . "component" "ingestion-service") | nindent 4 }}
+spec:
+  replicas: {{ .Values.ingestion.replicas }}
+  selector:
+    matchLabels:
+      {{- include "observr.componentSelector" (dict "root" . "component" "ingestion-service") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "observr.componentLabels" (dict "root" . "component" "ingestion-service") | nindent 8 }}
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: ingestion-service
+          image: "{{ .Values.ingestion.image.repository }}:{{ .Values.ingestion.image.tag }}"
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: {{ $fullname }}-config
+          env:
+            - name: SERVER_PORT
+              value: "8080"
+            - name: POSTGRES_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: POSTGRES_URL
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: CLICKHOUSE_PASSWORD
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 15
+          resources:
+            {{- toYaml .Values.ingestion.resources | nindent 12 }}

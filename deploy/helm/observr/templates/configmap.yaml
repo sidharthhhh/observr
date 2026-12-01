@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "observr.fullname" . }}-config
+  labels:
+    {{- include "observr.componentLabels" (dict "root" . "component" "config") | nindent 4 }}
+data:
+  GO_ENV: {{ .Values.config.goEnv | quote }}
+  LOG_LEVEL: {{ .Values.config.logLevel | quote }}
+  AUTO_MIGRATE: {{ .Values.config.autoMigrate | quote }}
+  FRONTEND_URL: {{ .Values.config.frontendUrl | quote }}
+  OBSERVER_INGEST_URL: {{ printf "http://%s-ingestion-service:%v" (include "observr.fullname" .) .Values.ingestion.service.port | quote }}
+
+  POSTGRES_DB: {{ .Values.config.postgresDb | quote }}
+  POSTGRES_USER: {{ .Values.config.postgresUser | quote }}
+
+  CLICKHOUSE_URL: {{ printf "%s:%v" (include "observr.clickhouseHost" .) (ternary .Values.config.clickhouseNativePort .Values.externalDatabases.clickhouse.port .Values.databases.enabled) | quote }}
+  CLICKHOUSE_DB: {{ .Values.config.clickhouseDatabase | quote }}
+  CLICKHOUSE_DATABASE: {{ .Values.config.clickhouseDatabase | quote }}
+  CLICKHOUSE_USER: {{ .Values.config.clickhouseUser | quote }}
+  CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+  CLICKHOUSE_MAX_OPEN_CONNS: {{ .Values.config.clickhouseMaxOpenConns | quote }}
+
+  REDIS_URL: {{ printf "redis://%s:%v" (include "observr.redisHost" .) (ternary .Values.config.redisPort .Values.externalDatabases.redis.port .Values.databases.enabled) | quote }}
+  REDIS_STREAM_NAME: {{ .Values.config.redisStreamName | quote }}
+  REDIS_CONSUMER_GROUP: {{ .Values.config.redisConsumerGroup | quote }}
+  API_KEY_CACHE_TTL: {{ .Values.config.apiKeyCacheTtl | quote }}
+  CACHE_TTL_SECONDS: {{ .Values.config.queryCacheTtlSeconds | quote }}
+
+  BATCH_SIZE: {{ .Values.config.workerBatchSize | quote }}
+  FLUSH_INTERVAL_MS: {{ .Values.config.workerFlushIntervalMs | quote }}
+  WORKER_COUNT: {{ .Values.config.workerCount | quote }}
+
+  SMTP_HOST: {{ .Values.config.smtpHost | quote }}
+  SMTP_PORT: {{ .Values.config.smtpPort | quote }}
+  SMTP_USER: {{ .Values.config.smtpUser | quote }}
+  SMTP_FROM: {{ .Values.config.smtpFrom | quote }}
+
+  PROXY_TARGET: {{ printf "http://%s-query-service:%v" (include "observr.fullname" .) .Values.query.service.port | quote }}
+  ALERT_SERVICE_URL: {{ printf "http://%s-alert-service:%v" (include "observr.fullname" .) .Values.alert.service.port | quote }}

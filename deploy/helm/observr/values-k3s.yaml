@@ -1,0 +1,26 @@
+# Local k3s override values (Traefik Ingress + local-path storage + local domains)
+# Usage:
+#   helm upgrade --install observr ./deploy/helm/observr -n observr --create-namespace -f ./deploy/helm/observr/values-k3s.yaml
+
+global:
+  imagePullPolicy: IfNotPresent
+  storageClass: local-path
+
+config:
+  frontendUrl: "http://observr.local"
+  smtpFrom: "noreply@observr.local"
+
+ingress:
+  enabled: true
+  className: traefik
+  host: observr.local
+  ingestHost: ingest.observr.local
+
+databases:
+  enabled: true
+  postgres:
+    storage: 2Gi
+  clickhouse:
+    storage: 5Gi
+  redis:
+    storage: 1Gi

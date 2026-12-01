@@ -1,0 +1,178 @@
+# Default values for Observr Helm Chart.
+# Use values-k3s.yaml for local k3s clusters with Traefik & local domains.
+
+global:
+  imagePullPolicy: IfNotPresent
+  imagePullSecrets: []
+  storageClass: ""
+
+# Secret configuration
+# For ArgoCD / production, prefer pre-creating a Secret and setting existingSecret
+# so passwords and JWT keys are never stored in Git.
+secrets:
+  existingSecret: ""
+  jwtSecret: "change-me-local-k3s-jwt-secret-32-chars"
+  postgresPassword: "change-me-local-pg-password"
+  clickhousePassword: "change-me-local-ch-password"
+  smtpPassword: ""
+  observerApiKey: ""
+
+config:
+  goEnv: production
+  logLevel: info
+  autoMigrate: "true"
+  frontendUrl: "http://observr.local"
+  redisStreamName: observer_telemetry
+  redisConsumerGroup: observer_workers_v2
+  apiKeyCacheTtl: "300"
+  queryCacheTtlSeconds: "60"
+  clickhouseDatabase: observer
+  clickhouseUser: observer
+  clickhouseMaxOpenConns: "50"
+  postgresDb: observer_auth
+  postgresUser: observer
+  postgresPort: "5432"
+  clickhouseNativePort: "9000"
+  redisPort: "6379"
+  workerBatchSize: "2000"
+  workerFlushIntervalMs: "1000"
+  workerCount: "4"
+  smtpHost: ""
+  smtpPort: "587"
+  smtpUser: ""
+  smtpFrom: "noreply@observr.local"
+
+# Built-in data stores (set enabled: false if databases run outside this release/ArgoCD app)
+databases:
+  enabled: true
+  postgres:
+    image: postgres:15-alpine
+    storage: 5Gi
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+  clickhouse:
+    image: clickhouse/clickhouse-server:23.8
+    storage: 10Gi
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        cpu: 1000m
+        memory: 1Gi
+  redis:
+    image: redis:7-alpine
+    storage: 2Gi
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 250m
+        memory: 256Mi
+
+# Used only when databases.enabled is false
+externalDatabases:
+  postgres:
+    host: postgres.observr-data.svc.cluster.local
+    port: 5432
+  clickhouse:
+    host: clickhouse.observr-data.svc.cluster.local
+    port: 9000
+  redis:
+    host: redis.observr-data.svc.cluster.local
+    port: 6379
+
+# Application Services
+ingestion:
+  replicas: 1
+  image:
+    repository: observr/ingestion-service
+    tag: latest
+  service:
+    type: ClusterIP
+    port: 8080
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+worker:
+  replicas: 1
+  image:
+    repository: observr/worker-service
+    tag: latest
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+query:
+  replicas: 1
+  image:
+    repository: observr/query-service
+    tag: latest
+  service:
+    type: ClusterIP
+    port: 8081
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+alert:
+  replicas: 1
+  image:
+    repository: observr/alert-service
+    tag: latest
+  service:
+    type: ClusterIP
+    port: 8082
+  persistence:
+    enabled: true
+    size: 1Gi
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+
+frontend:
+  replicas: 1
+  image:
+    repository: observr/frontend
+    tag: latest
+  service:
+    type: ClusterIP
+    port: 3000
+  resources:
+    requests:
+      cpu: 25m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations: {}
+  host: observr.local
+  ingestHost: ingest.observr.local
+  tls: []
