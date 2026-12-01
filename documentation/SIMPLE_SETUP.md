@@ -4,9 +4,9 @@ This guide gets you running in **5 simple steps** without complex Docker builds!
 
 ## Prerequisites
 
-- Docker Desktop (for ClickHouse & Redis only)
-- Go 1.21+ (for backend services)
-- Node.js 18+ (for frontend)
+- Docker Desktop (for ClickHouse, Redis & PostgreSQL)
+- Go 1.25+ (for backend services)
+- Node.js 24+ (for frontend)
 - Windows PowerShell
 
 ## Step 1: Start Infrastructure (2 minutes)

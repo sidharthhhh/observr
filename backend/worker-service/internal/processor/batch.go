@@ -33,6 +33,7 @@ type BatchProcessor struct {
 	mu     sync.Mutex
 	batch  []batchEntry
 	timer  *time.Timer
+	closed bool
 	ctx    context.Context
 	cancel context.CancelFunc
 }
@@ -56,8 +57,10 @@ func NewBatchProcessor(writer storage.Writer, config BatchConfig) *BatchProcesso
 		cancel: cancel,
 	}
 
-	// Start flush timer
-	p.resetTimer()
+	// Start flush timer under lock
+	p.mu.Lock()
+	p.resetTimerLocked()
+	p.mu.Unlock()
 
 	return p
 }
@@ -93,7 +96,7 @@ func (p *BatchProcessor) AddEventWithID(ctx context.Context, event *models.Metri
 	return nil
 }
 
-// flushLocked flushes the current batch (must be called with lock held)
+// flushLocked flushes the current batch (must be called with p.mu held)
 func (p *BatchProcessor) flushLocked(ctx context.Context) error {
 	if len(p.batch) == 0 {
 		return nil
@@ -103,7 +106,9 @@ func (p *BatchProcessor) flushLocked(ctx context.Context) error {
 	copy(entries, p.batch)
 	p.batch = p.batch[:0]
 
-	p.resetTimer()
+	if !p.closed {
+		p.resetTimerLocked()
+	}
 
 	ackFn := p.onAck
 
@@ -156,8 +161,8 @@ func (p *BatchProcessor) Flush(ctx context.Context) error {
 	return p.flushLocked(ctx)
 }
 
-// resetTimer resets the flush timer
-func (p *BatchProcessor) resetTimer() {
+// resetTimerLocked resets the flush timer (must be called with p.mu held)
+func (p *BatchProcessor) resetTimerLocked() {
 	if p.timer != nil {
 		p.timer.Stop()
 	}
@@ -165,6 +170,10 @@ func (p *BatchProcessor) resetTimer() {
 	p.timer = time.AfterFunc(time.Duration(p.config.FlushIntervalMs)*time.Millisecond, func() {
 		p.mu.Lock()
 		defer p.mu.Unlock()
+
+		if p.closed {
+			return
+		}
 
 		if len(p.batch) > 0 {
 			log.Debug().
@@ -175,7 +184,7 @@ func (p *BatchProcessor) resetTimer() {
 				log.Error().Err(err).Msg("Timer-triggered flush failed")
 			}
 		} else {
-			p.resetTimer()
+			p.resetTimerLocked()
 		}
 	})
 }
@@ -184,14 +193,18 @@ func (p *BatchProcessor) resetTimer() {
 func (p *BatchProcessor) Close() error {
 	p.cancel()
 
+	p.mu.Lock()
+	p.closed = true
 	if p.timer != nil {
 		p.timer.Stop()
+		p.timer = nil
 	}
-
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	err := p.flushLocked(ctx)
+	p.mu.Unlock()
 
-	return p.Flush(ctx)
+	return err
 }
 
 // Config returns the batch configuration

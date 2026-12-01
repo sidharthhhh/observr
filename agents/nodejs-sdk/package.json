@@ -2,6 +2,9 @@
   "name": "@sidharthhhh/nodejs-sdk",
   "version": "1.0.1",
   "description": "Observer SDK for Node.js applications",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {

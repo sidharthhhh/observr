@@ -16,12 +16,18 @@ type mockWriter struct {
 	err     error
 }
 
+func (m *mockWriter) setErr(err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.err = err
+}
+
 func (m *mockWriter) WriteBatch(_ context.Context, events []*models.MetricEvent) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	if m.err != nil {
 		return m.err
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
 	copied := make([]*models.MetricEvent, len(events))
 	copy(copied, events)
 	m.batches = append(m.batches, copied)
@@ -53,15 +59,22 @@ func TestBatchProcessor_SizeFlushAndAckOnlyOnSuccess(t *testing.T) {
 	if err := bp.AddEventWithID(context.Background(), evt, "2-0"); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(writer.batches) != 1 || len(writer.batches[0]) != 2 {
-		t.Fatalf("expected 1 batch of 2 events, got %d batches", len(writer.batches))
+	writer.mu.Lock()
+	batchLen := len(writer.batches)
+	firstBatchLen := 0
+	if batchLen > 0 {
+		firstBatchLen = len(writer.batches[0])
+	}
+	writer.mu.Unlock()
+	if batchLen != 1 || firstBatchLen != 2 {
+		t.Fatalf("expected 1 batch of 2 events, got %d batches", batchLen)
 	}
 	if len(acked) != 2 || acked[0] != "1-0" || acked[1] != "2-0" {
 		t.Fatalf("expected acked IDs [1-0 2-0], got %v", acked)
 	}
 
 	// Failure must NOT call ack
-	writer.err = errors.New("db offline")
+	writer.setErr(errors.New("db offline"))
 	acked = nil
 	_ = bp.AddEventWithID(context.Background(), evt, "3-0")
 	err := bp.AddEventWithID(context.Background(), evt, "4-0")

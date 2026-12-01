@@ -2,8 +2,8 @@
 
 ## Prerequisites
 - PostgreSQL running on localhost:5432
-- Go 1.19+
-- Node.js 18+
+- Go 1.25+
+- Node.js 24+
 
 ## Setup Steps
 

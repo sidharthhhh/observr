@@ -1,5 +1,9 @@
 # Testing, Smoke Tests & CI Guide
 
+## Runtime Targets
+
+CI and Docker images target **Go 1.25**, **Node.js 24**, and **Python 3.13** (with SDK compatibility for Node.js `>=20`, Python `>=3.10`, and Go `>=1.21`).
+
 ## 1. Automated Unit & SDK Tests
 
 ### Go Services & Go SDK
